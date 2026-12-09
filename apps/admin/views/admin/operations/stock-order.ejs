@@ -6,6 +6,7 @@
    const anyUnheld=order.lines.some(line=>unheld(line).gt(0));
    const anyPicked=order.issueLines.length>0; %>
 <div class="actions">
+  <a class="inline-link" href="<%= root %>/can-soan?warehouseId=<%= order.warehouseId %>">Về đơn cần soạn</a>
   <a class="inline-link" href="<%= root %>?warehouseId=<%= order.warehouseId %>">Về tồn kho</a>
   <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="/quan-tri/van-hanh/don-ban/<%= order.id %>#tien-do">Về tiến độ đơn</a><% } %>
 </div>

@@ -39,11 +39,55 @@ export async function warehouseGrants(db,actor) {
   return grants.map(({branchId,warehouseId})=>({branchId,warehouseId}));
 }
 
-export async function stockWorkspace(db,actor,query) {
-  const {warehouseId,q}=parse(z.object({warehouseId:uuid.optional(),q:text(80).optional()}),query);
+async function stockWarehouses(db,actor) {
   const grants=await warehouseGrants(db,actor);
-  const warehouses=await db.warehouse.findMany({where:{OR:grants.map(({branchId,warehouseId:id})=>({id,branchId}))},
+  return db.warehouse.findMany({where:{OR:grants.map(({branchId,warehouseId:id})=>({id,branchId}))},
     include:{branch:true},orderBy:{code:'asc'}});
+}
+
+export const stockQueueStages={prepare:'Chờ giữ hoặc soạn',hold:'Chờ giữ hàng',pick:'Cần soạn',
+  picked:'Đã soạn, chờ xếp chuyến',issue:'Chờ xuất theo chuyến',all:'Tất cả chưa xuất đủ'};
+const stockQueueFilters={
+  prepare:Prisma.sql`work.needsHold OR work.needsPick`,
+  hold:Prisma.sql`work.needsHold`,
+  pick:Prisma.sql`work.needsPick`,
+  picked:Prisma.sql`work.needsTrip`,
+  issue:Prisma.sql`work.needsIssue`,
+  all:Prisma.sql`1=1`
+};
+
+export async function stockOrderQueue(db,actor,query) {
+  const {warehouseId,q,stage}=parse(z.object({warehouseId:uuid.optional(),q:text(80).default(''),
+    stage:z.enum(Object.keys(stockQueueStages)).default('prepare')}),query);
+  const warehouses=await stockWarehouses(db,actor);
+  const warehouse=warehouseId?warehouses.find(item=>item.id===warehouseId):warehouses[0];
+  if (!warehouse&&warehouseId) throw missing();
+  const page=pagination(query);
+  const search=q.replace(/^ĐB-/i,'')||q;
+  const rows=warehouse?await db.$queryRaw(Prisma.sql`
+    SELECT work.* FROM (
+      SELECT o.id, o.deliveryOn, o.deliveryShift, o.holdExpiresAt, c.name AS customerName,
+        EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id
+          AND l.issuedQuantity+l.heldQuantity<l.baseQuantity+l.retryQuantity) AS needsHold,
+        EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id AND l.heldQuantity>l.pickedQuantity) AS needsPick,
+        EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id AND l.pickedQuantity>l.allocatedQuantity) AS needsTrip,
+        EXISTS(SELECT 1 FROM DeliveryStop s JOIN DeliveryTrip t ON t.id=s.tripId
+          JOIN DeliveryStopLine sl ON sl.stopId=s.id
+          WHERE s.orderId=o.id AND t.status='READY' AND sl.issued<sl.quantity) AS needsIssue
+      FROM SalesOrder o JOIN Customer c ON c.id=o.customerId
+      WHERE o.warehouseId=${warehouse.id} AND o.branchId=${warehouse.branchId} AND o.status='APPROVED'
+        AND EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id AND l.issuedQuantity<l.baseQuantity+l.retryQuantity)
+        ${q?Prisma.sql`AND (LOCATE(${search},o.id)>0 OR LOCATE(${q},c.name)>0 OR LOCATE(${q},c.phone)>0)`:Prisma.empty}
+    ) AS work
+    WHERE ${stockQueueFilters[stage]}
+    ORDER BY work.deliveryOn ASC,work.deliveryShift ASC,work.id ASC
+    LIMIT ${page.take} OFFSET ${page.skip}`):[];
+  return {warehouse,warehouses,stage,q,rows:rows.slice(0,pageSize),page:page.page,hasNext:rows.length>pageSize};
+}
+
+export async function stockWorkspace(db,actor,query,{includeOrders=true}={}) {
+  const {warehouseId,q}=parse(z.object({warehouseId:uuid.optional(),q:text(80).optional()}),query);
+  const warehouses=await stockWarehouses(db,actor);
   if (!warehouses.length&&!warehouseId) return {warehouse:null,warehouses,balances:[],movements:[],orders:[],skus:[],q:q||''};
   const warehouse=warehouseId?warehouses.find(item=>item.id===warehouseId):warehouses[0];
   if (!warehouse) throw missing();
@@ -52,9 +96,9 @@ export async function stockWorkspace(db,actor,query) {
     db.stockBalance.findMany({where:{...scope,...(q?{sku:{OR:[{code:{contains:q}},{name:{contains:q}}]}}:{})},
       include:{sku:true},orderBy:{sku:{code:'asc'}},take:100}),
     db.stockMovement.findMany({where:scope,include:{sku:true},orderBy:[{createdAt:'desc'},{id:'desc'}],take:25}),
-    db.salesOrder.findMany({where:{...scope,branchId:warehouse.branchId,status:'APPROVED'},
+    includeOrders?db.salesOrder.findMany({where:{...scope,branchId:warehouse.branchId,status:'APPROVED'},
       select:{id:true,destination:true,holdStatus:true,holdExpiresAt:true,deliveryOn:true,lines:{select:{baseQuantity:true,issuedQuantity:true,retryQuantity:true}}},
-      orderBy:[{deliveryOn:'asc'},{id:'asc'}],take:50}),
+      orderBy:[{deliveryOn:'asc'},{id:'asc'}],take:50}):[],
     db.inventorySku.findMany({where:{active:true,stockBalances:{some:scope},...(q?{OR:[{code:{contains:q}},{name:{contains:q}}]}:{})},
       orderBy:{code:'asc'},take:100})
   ]);

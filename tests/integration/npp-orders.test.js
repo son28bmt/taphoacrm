@@ -6,7 +6,49 @@ import { account,login,serviceInquiry,testApp } from '../helpers/test-app.js';
 import { intake } from '../../shared/services/intake.service.js';
 import { saveOperationsSetup } from '../../shared/services/operations.service.js';
 import { siteDefaults } from '../../shared/services/settings.service.js';
-import { todayInVietnam } from '../../shared/utils/dates.js';
+import { dateOnly,todayInVietnam } from '../../shared/utils/dates.js';
+
+test('danh sách đơn kho lọc theo công việc và phân trang theo kho được cấp',async t=>{
+  const {db,agent}=await testApp(t);
+  const admin=await account(db);
+  const keeper=await account(db,'SALE',admin);
+  const setup=(action,body)=>saveOperationsSetup(db,admin,action,body);
+  const branch=await setup('branch',{code:'SOAN',name:'Chi nhánh soạn hàng'});
+  const warehouse=await setup('warehouse',{code:'K1',name:'Kho soạn',branchId:branch.id});
+  const other=await setup('warehouse',{code:'K2',name:'Kho ngoài phạm vi',branchId:branch.id});
+  const team=await setup('team',{code:'S1',name:'Đội bán',branchId:branch.id});
+  await setup('access',{role:'WAREHOUSE',userId:keeper.id,branchId:branch.id,warehouseId:warehouse.id});
+  const sku=await setup('sku',{code:'HANG-1',name:'Hàng cần soạn',baseUnit:'CAI'});
+  const buyer=await db.customer.create({data:{name:'Khách chờ soạn',phone:'0903111111',source:'test'}});
+  const another=await db.customer.create({data:{name:'Khách kho khác',phone:'0903222222',source:'test'}});
+  const base={branchId:branch.id,teamId:team.id,ownerId:admin.id,warehouseId:warehouse.id,customerId:buyer.id,
+    deliveryOn:dateOnly(todayInVietnam()),destination:{},payment:'COD',status:'APPROVED',total:10000};
+  const line={position:0,skuId:sku.id,skuCode:sku.code,title:sku.name,quantity:1,unit:'CAI',baseUnit:'CAI',factor:1,baseQuantity:1,unitPrice:10000};
+  const create=(order={},quantities={})=>db.salesOrder.create({data:{...base,...order,lines:{create:{...line,...quantities}}}});
+  await Promise.all(Array.from({length:26},()=>create()));
+  const picked=await create({holdStatus:'HELD'},{heldQuantity:1,pickedQuantity:1});
+  const done=await create({},{issuedQuantity:1});
+  const draft=await create({status:'DRAFT'});
+  const separate=await create({warehouseId:other.id,customerId:another.id});
+
+  const browser=agent();
+  await login(browser,keeper);
+  const path='/quan-tri/van-hanh/kho/can-soan';
+  const href=id=>'/quan-tri/van-hanh/kho/don/'+id;
+  const rows=response=>Array.from(response.text.matchAll(/ĐB-[0-9a-f-]{36}/g),match=>match[0]);
+  const firstPage=await browser.get(path).expect(200,/Chờ giữ hoặc soạn/);
+  assert.equal(rows(firstPage).length,25);
+  for (const item of [picked,done,draft,separate]) assert.ok(!firstPage.text.includes(href(item.id)));
+  assert.equal(rows(await browser.get(path+'?page=2').expect(200)).length,1);
+  await browser.get(path+'?stage=picked').expect(200).expect(({text})=>assert.ok(text.includes(href(picked.id))));
+  await browser.get(path+'?stage=pick').expect(200,/Không có đơn phù hợp/);
+  await browser.get(path).query({stage:'all',q:'ĐB-'+done.id}).expect(200,/Không có đơn phù hợp/);
+  await browser.get(path).query({stage:'picked',q:buyer.phone}).expect(200).expect(({text})=>assert.ok(text.includes(href(picked.id))));
+  await browser.get(path+'?warehouseId='+other.id).expect(404);
+  const manager=agent();
+  await login(manager,admin);
+  await manager.get(path+'?warehouseId='+other.id).expect(200,/Khách kho khác/).expect(({text})=>assert.ok(text.includes(href(separate.id))));
+});
 
 test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sau khi lưu nháp',async t=>{
   const {db,agent}=await testApp(t);
@@ -402,7 +444,12 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   await dispatch.get(printRoot+'bang-ke').expect(200,/Chuyến nháp/);
   const pending=(await readStock()).body;
   const pendingB=pending.lines.find(line=>line.skuCode==='QS-B');
+  const queue='/quan-tri/van-hanh/kho/can-soan';
+  const stockLink='/quan-tri/van-hanh/kho/don/'+remaining;
+  await stock.get(queue).query({stage:'pick',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   await putStock(remaining,'pick',{revision:pending.revision,['qty_'+pendingB.id]:'18'}).expect(204);
+  await stock.get(queue).query({stage:'pick',q:remaining}).expect(200,/Không có đơn phù hợp/);
+  await stock.get(queue).query({stage:'picked',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   const tripRoot='/quan-tri/van-hanh/chuyen';
   const chooseTrip=tripRoot+'?orderId='+remaining;
   await sys.get(trackingPage).expect(200,/Xếp chuyến cho đơn này/);
@@ -434,6 +481,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.equal((await actTrip('move',{stopId:secondStop.id,position:1})).status,204);
   assert.equal((await readTrip()).stops[0].id,secondStop.id);
   assert.equal((await actTrip('ready')).status,204);
+  await stock.get(queue).query({stage:'issue',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   await sys.get(trackingPage).expect(200,/Xuất theo chuyến/).expect(/Chờ bàn giao chuyến/);
   await sys.get(tripRoot+'/'+trip.id).expect(200,/Xuất kho cho điểm này/);
   await firstDriver.get(path).expect(200);

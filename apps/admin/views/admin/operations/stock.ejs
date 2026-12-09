@@ -1,6 +1,5 @@
 <%- include('../../partials/admin-header') %>
-<% const root='/quan-tri/van-hanh/kho';
-  const holds={NONE:'Chưa giữ',PARTIAL:'Giữ một phần',HELD:'Đã giữ đủ'}; %>
+<% const root='/quan-tri/van-hanh/kho'; %>
 <% if (!data.warehouse) { %>
   <p class="panel muted">Chưa có kho. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a> để thêm chi nhánh và kho.</p>
 <% } else { %>
@@ -10,6 +9,7 @@
   </select></label>
   <label>Tên hoặc SKU <input name="q" maxlength="80" value="<%= data.q %>"></label>
   <button type="submit">Lọc</button>
+  <a class="button secondary" href="<%= root %>/can-soan?warehouseId=<%= data.warehouse.id %>">Đơn cần soạn</a>
   <a class="button" href="<%= root %>/nhap?warehouseId=<%= data.warehouse.id %>">Nhập kho</a>
   <a class="button secondary" href="<%= root %>/chuyen-kho">Chuyển kho</a>
   <a class="button secondary" href="<%= root %>/kiem-kho/moi?warehouseId=<%= data.warehouse.id %>">Tạo phiếu kiểm kho</a>
@@ -27,18 +27,6 @@
       <td><a class="inline-link" href="<%= root %>/kiem-kho/moi?warehouseId=<%= data.warehouse.id %>&amp;skuId=<%= balance.sku.id %>">Kiểm SKU</a></td>
     </tr><% } %></tbody>
   </table></div><% } else { %><p class="muted">Chưa có số dư phù hợp.</p><% } %>
-</section>
-<section class="panel stack">
-  <h2>Kho xử lý đơn đã duyệt</h2>
-  <% if (data.orders.length) { %><div class="table-scroll"><table>
-    <thead><tr><th>Đơn</th><th>Điểm giao</th><th>Trạng thái giữ hàng</th><th>Thao tác</th></tr></thead>
-    <tbody><% for (const order of data.orders) { %><tr>
-      <td class="wrap-anywhere">ĐB-<%= order.id %></td><td><%= order.destination.name %></td>
-      <td><%= order.lines.every(line=>line.issuedQuantity.eq(line.baseQuantity.plus(line.retryQuantity)))?'Đã xuất đủ':order.lines.some(line=>line.issuedQuantity.gt(0))?'Đã xuất một phần · '+holds[order.holdStatus]:holds[order.holdStatus] %>
-        <% if (order.holdExpiresAt) { %><div class="muted">Hạn giữ phần chưa soạn <%= formatDate(order.holdExpiresAt) %></div><% } %></td>
-      <td><a class="inline-link" href="<%= root %>/don/<%= order.id %>">Mở đơn kho</a></td>
-    </tr><% } %></tbody>
-  </table></div><% } else { %><p class="muted">Chưa có đơn đã duyệt tại kho này.</p><% } %>
 </section>
 <section class="panel stack" id="bien-dong">
   <h2>Biến động gần đây</h2>

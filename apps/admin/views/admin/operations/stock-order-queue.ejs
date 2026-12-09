@@ -1,0 +1,41 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const stockPath='/quan-tri/van-hanh/kho'; const warehouse=data.warehouse; %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <% if (warehouse) { %><a class="button secondary" href="<%= stockPath %>?warehouseId=<%= warehouse.id %>">Xem tồn kho</a><% } %>
+</div>
+<% if (!warehouse) { %>
+  <p class="panel muted">Chưa có kho để xử lý đơn. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a>.</p>
+<% } else { %>
+  <form class="panel filter" method="get" action="<%= queuePath %>">
+    <label>Chi nhánh · Kho <select name="warehouseId">
+      <% for (const entry of data.warehouses) { %><option value="<%= entry.id %>" <%= entry.id===warehouse.id?'selected':'' %>><%= entry.branch.name %> · <%= entry.name %></option><% } %>
+    </select></label>
+    <label>Công việc <select name="stage">
+      <% for (const [code,label] of Object.entries(stockQueueStages)) { %><option value="<%= code %>" <%= code===data.stage?'selected':'' %>><%= label %></option><% } %>
+    </select></label>
+    <label>Mã đơn, tên hoặc số điện thoại khách <input name="q" value="<%= data.q %>" maxlength="80"></label>
+    <button type="submit">Lọc</button>
+  </form>
+  <section class="panel stack">
+    <% if (data.rows.length) { %><div class="table-scroll"><table>
+      <thead><tr><th>Đơn bán</th><th>Khách hàng</th><th>Lịch giao</th><th>Công việc còn lại</th><th>Thao tác</th></tr></thead>
+      <tbody><% for (const order of data.rows) {
+        const work=[order.needsHold&&'Chờ giữ hàng',order.needsPick&&'Cần soạn',order.needsTrip&&'Chờ xếp chuyến',order.needsIssue&&'Chờ xuất theo chuyến'].filter(Boolean);
+        const path=stockPath+'/don/'+order.id;
+      %><tr>
+        <td class="wrap-anywhere"><a class="inline-link" href="<%= path %>">ĐB-<%= order.id %></a></td>
+        <td><%= order.customerName %></td>
+        <td><%= order.deliveryOn.toISOString().slice(0,10).split('-').reverse().join('/') %><%= order.deliveryShift?' · '+tripShifts[order.deliveryShift]:'' %></td>
+        <td><strong><%= work.join(' · ')||'Đã xếp, chờ chốt chuyến' %></strong>
+          <% if (order.needsPick&&order.holdExpiresAt) { %><div class="muted">Hạn giữ <%= formatDate(order.holdExpiresAt) %></div><% } %></td>
+        <td><a class="button secondary" href="<%= path %>">Mở đơn kho</a></td>
+      </tr><% } %></tbody>
+    </table></div><% } else { %>
+      <p class="muted">Không có đơn phù hợp tại kho này.</p>
+      <% if (data.stage!=='all') { %><div><a class="inline-link" href="<%= queuePath %>?warehouseId=<%= warehouse.id %>&amp;stage=all">Xem tất cả đơn chưa xuất đủ</a></div><% } %>
+    <% } %>
+    <%- include('/partials/pagination') %>
+  </section>
+<% } %>
+</main></div></div></body></html>

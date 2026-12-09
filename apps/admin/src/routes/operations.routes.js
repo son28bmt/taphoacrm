@@ -9,7 +9,7 @@ import { amendSalesOrder,cancelSalesOrder,changeOrder,changePrepaidRefund,change
 import { calculateSalesAmount,priceGroups } from '../../../../shared/utils/pricing.js';
 import { todayInVietnam } from '../../../../shared/utils/dates.js';
 import { links } from '../../../../shared/utils/pagination.js';
-import { adjustStock,changeStockHold,issueStock,movementTypes,pickStock,stockLedger,stockOrderDetail,stockWorkspace } from '../../../../shared/services/stock.service.js';
+import { adjustStock,changeStockHold,issueStock,movementTypes,pickStock,stockLedger,stockOrderDetail,stockOrderQueue,stockQueueStages,stockWorkspace } from '../../../../shared/services/stock.service.js';
 import { receiptLookup,receiptPage,submitReceipt,verifyReceiptForm } from '../controllers/stock-receipts.controller.js';
 import { authorizeDeliveryRetry,changeTrip,createTrip,listTrips,rescheduleDelivery,tripDetail,tripPrintout,tripShifts,tripStatuses } from '../../../../shared/services/trips.service.js';
 import { confirmDelivery,deliveryOutcomes,getDeliveryEvidence } from '../../../../shared/services/delivery-confirmation.service.js';
@@ -178,8 +178,14 @@ for (const [path,action] of [['yeu-cau-hoan-tien','request'],['rut-yeu-cau-hoan-
   });
 }
 operationsRoutes.get(stock,authenticate,async(req,res)=>{
-  const data=await stockWorkspace(req.app.locals.db,req.actor,req.query);
+  const data=await stockWorkspace(req.app.locals.db,req.actor,req.query,{includeOrders:false});
   return res.render('admin/operations/stock',{pageTitle:'Tồn kho',data,movementTypes});
+});
+operationsRoutes.get(stock+'/can-soan',authenticate,async(req,res)=>{
+  const data=await stockOrderQueue(req.app.locals.db,req.actor,req.query);
+  const queuePath='/quan-tri'+stock+'/can-soan';
+  return res.render('admin/operations/stock-order-queue',{pageTitle:'Đơn cần soạn',data,queuePath,stockQueueStages,tripShifts,
+    pager:links(queuePath,req.query,data.page,data.hasNext)});
 });
 operationsRoutes.get(stock+'/so-bien-dong',authenticate,async(req,res)=>{
   const data=await stockLedger(req.app.locals.db,req.actor,req.query);
@@ -195,7 +201,8 @@ operationsRoutes.post(stock+'/dieu-chinh',authenticate,verifyCsrf,async(req,res)
 });
 operationsRoutes.get(stock+'/don/:id',authenticate,async(req,res)=>{
   const order=await stockOrderDetail(req.app.locals.db,req.actor,req.params.id,req.query);
-  return res.render('admin/operations/stock-order',{pageTitle:'Soạn và xuất hàng',order,requestKey:randomUUID()});
+  return res.render('admin/operations/stock-order',{pageTitle:'Soạn và xuất hàng',order,requestKey:randomUUID(),
+    navPath:'/quan-tri'+stock+'/can-soan'});
 });
 operationsRoutes.post(stock+'/don/:id/soan',authenticate,verifyCsrf,async(req,res)=>{
   await pickStock(req.app.locals.db,req.actor,req.params.id,req.body);
