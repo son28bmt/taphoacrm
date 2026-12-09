@@ -13,6 +13,10 @@ npm run deploy
 
 Lệnh deploy lấy mã đã commit tại `HEAD`, cài dependencies đi theo lockfile, sinh Prisma Client, chạy migration rồi nạp hai tiến trình `taphoacrm-client` và `taphoacrm-admin`. Cấu hình cả hai proxy theo `CLIENT_PORT` và `ADMIN_PORT` nếu bạn đổi cổng trong `.env`. Giữ một bản sao lưu MySQL trước các phiên có migration. Khi bản mới không qua kiểm tra HTTP, lệnh sẽ nạp lại bản mã nguồn trước nếu có. Để phục hồi thay đổi database, dùng bản sao lưu theo quy trình phát hành.
 
+### MariaDB 10.11 trên aaPanel
+
+Vẫn dùng `DATABASE_URL=mysql://...` trong `.env`. Chạy `npm run deploy` hoặc `npm run db:migrate` để dự án tự chọn collation theo máy chủ. Nếu lần deploy trước dừng ngay migration khởi tạo với lỗi `Unknown collation: 'utf8mb4_0900_as_ci'` và database chỉ có `_prisma_migrations`, lệnh sẽ đánh dấu lần thất bại đã được khôi phục và chạy lại. Các lỗi migration khác cần xử lý theo trạng thái của database. [Khôi phục migration trong Prisma](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/patching-and-hotfixing)
+
 `pm2 save` lưu danh sách tiến trình. Để tự chạy lại sau khi reboot, cấu hình khởi động PM2 một lần cho tài khoản này. [Tài liệu PM2 Startup](https://pm2.keymetrics.io/docs/usage/startup/)
 
 ## Chạy bằng Node.js Project của aaPanel

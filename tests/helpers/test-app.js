@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import { randomBytes,randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -12,8 +11,6 @@ import { createAdminApp } from '../../apps/admin/app.js';
 import { firstAdmin,createAccount } from '../../shared/services/users.service.js';
 import { privacyVersion,siteDefaults } from '../../shared/services/settings.service.js';
 
-const require=createRequire(import.meta.url);
-const prismaCli=require.resolve('prisma/build/index.js');
 const password='integration-only-'+randomBytes(12).toString('hex');
 
 export async function testApp(t,mailer=null) {
@@ -34,8 +31,10 @@ export async function testApp(t,mailer=null) {
       await manager.$executeRawUnsafe('DROP DATABASE IF EXISTS `'+database+'`');
     } finally { await manager.$disconnect(); }
   });
-  await manager.$executeRawUnsafe('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci');
-  execFileSync(process.execPath,[prismaCli,'migrate','deploy'],{
+  const [server]=await manager.$queryRaw`SELECT VERSION() AS version`;
+  const collation=/MariaDB/i.test(server.version)?'utf8mb4_uca1400_nopad_as_ci':'utf8mb4_0900_as_ci';
+  await manager.$executeRawUnsafe('CREATE DATABASE `'+database+'` CHARACTER SET utf8mb4 COLLATE '+collation);
+  execFileSync(process.execPath,['scripts/migrate.js'],{
     env:{...process.env,DATABASE_URL:url.href},stdio:'pipe'
   });
   const env={DATABASE_URL:url.href,CLIENT_SESSION_SECRET:randomBytes(32).toString('hex'),

@@ -21,8 +21,8 @@ class DatabaseStore extends session.Store {
     const expiresAt = new Date(data.cookie.expires || Date.now() + lifetime);
     const value = JSON.stringify(data);
     this.db.$executeRaw`
-      INSERT INTO \`Session\` (id,data,expiresAt) VALUES (${id},CAST(${value} AS JSON),${expiresAt})
-      ON DUPLICATE KEY UPDATE data = CAST(${value} AS JSON), expiresAt = ${expiresAt}`
+      INSERT INTO \`Session\` (id,data,expiresAt) VALUES (${id},${value},${expiresAt})
+      ON DUPLICATE KEY UPDATE data = ${value}, expiresAt = ${expiresAt}`
       .then(() => done(), done);
   }
 

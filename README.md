@@ -1,6 +1,6 @@
 # quang-son-crm
 
-Website doanh nghiệp, CMS và CRM cho Tạp hóa bán sỉ Quang Sơn. Dự án dùng Node.js, Express, EJS, MySQL 8.0 và Prisma. Migration tạo cấu trúc database trống. Sản phẩm, bài viết, hồ sơ khách và tài khoản chỉ xuất hiện sau khi được tạo qua quy trình tương ứng.
+Website doanh nghiệp, CMS và CRM cho Tạp hóa bán sỉ Quang Sơn. Dự án dùng Node.js, Express, EJS và Prisma với MySQL 8.0 hoặc MariaDB 10.11. Migration tạo cấu trúc database trống. Sản phẩm, bài viết, hồ sơ khách và tài khoản chỉ xuất hiện sau khi được tạo qua quy trình tương ứng.
 
 ## Cấu trúc
 
@@ -9,7 +9,7 @@ Website doanh nghiệp, CMS và CRM cho Tạp hóa bán sỉ Quang Sơn. Dự á
 | `apps/client/` | Website khách hàng, danh mục, SEO, ảnh công khai và form báo giá. |
 | `apps/admin/` | Đăng nhập, CMS, CRM, dashboard, API quản trị và xuất Excel. |
 | `shared/` | Cấu hình Express, kết nối DB, phiên, nghiệp vụ dùng chung và tài nguyên chung. |
-| `prisma/` | Schema và migration MySQL 8.0 cho cả hai ứng dụng. |
+| `prisma/` | Schema và migration dùng chung. `npm run db:migrate` chọn collation phù hợp trên MariaDB. |
 | `scripts/` | Tạo Admin đầu tiên và sao lưu cơ sở dữ liệu. |
 
 ## Chạy trên Windows với Visual Studio Code
