@@ -70,15 +70,35 @@ test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sa
   assert.equal((await db.salesOrderSubmission.findFirstOrThrow({where:{orderId:id}})).snapshot.destination.address,'12 Lê Duẩn');
   const direct=orders+'/truc-tiep/'+request.customerId;
   await browser.get(direct).expect(200,/Bổ sung sau/);
-  const directFields={teamId:team.id,warehouseId:warehouse.id,deliveryOn:todayInVietnam(),payment:'COD',creationKey:randomUUID(),
+  const directFields={teamId:team.id,warehouseId:warehouse.id,deliveryOn:todayInVietnam(),payment:'PREPAID',creationKey:randomUUID(),
     lines:JSON.stringify([{skuId:products[0].skuId,unit:'BAO',quantity:'1',price:'125000'}])};
   await post(direct,{...directFields,deliveryPointId:'manual',deliveryAddress:'x'}).expect(400,/địa chỉ giao hàng/);
-  const directSave=await post(direct,{...directFields,deliveryPointId:'manual',deliveryAddress:'45 Hàm Nghi'}).expect(303);
+  const manual={...directFields,deliveryPointId:'manual',deliveryAddress:'45 Hàm Nghi'};
+  await post(direct,{...manual,prepaidDeclared:'-1'}).expect(400,/số nguyên đồng không âm/);
+  await post(direct,{...manual,prepaidDeclared:'125001'}).expect(400,/lớn hơn tổng tiền/);
+  const directSave=await post(direct,{...manual,prepaidDeclared:'50000'}).expect(303);
+  await post(direct,{...manual,prepaidDeclared:'50000'}).expect(303).expect('Location',directSave.headers.location);
+  await post(direct,{...manual,prepaidDeclared:'75000'}).expect(409);
   const directId=directSave.headers.location.split('/').at(-1);
   const directOrder=await db.salesOrder.findUniqueOrThrow({where:{id:directId}});
   assert.equal(directOrder.destination.address,'45 Hàm Nghi');
+  assert.equal(directOrder.prepaidDeclared.toString(),'50000');
+  await browser.get(directSave.headers.location).expect(200,/Còn phải thu theo Sale/).expect(/75\.000 đ/);
+  await post(directSave.headers.location+'/sua',{revision:'0',deliveryOn:directFields.deliveryOn,payment:'PREPAID',
+    reason:'Khách gửi thêm tiền',prepaidDeclared:'75000'}).expect(303);
+  assert.equal((await db.salesOrder.findUniqueOrThrow({where:{id:directId}})).prepaidDeclared.toString(),'75000');
   assert.equal(directOrder.destination.phone,(await db.customer.findUniqueOrThrow({where:{id:request.customerId}})).phone);
   assert.equal(await db.customerDeliveryPoint.count({where:{customerId:request.customerId}}),0);
+
+  const again=await intake(db,siteDefaults,serviceInquiry({message:'Báo giá lần sau'}));
+  await db.request.update({where:{id:again.id},data:{ownerId:sale.id}});
+  const next=await db.quoteVersion.create({data:{requestId:again.id,version:1,customerName:'Khách thử',sellerName:'Sale',
+    priceGroup:'STANDARD',total:quote.total,items:quote.items}});
+  const quoteOrder=orders+'/tu-yeu-cau/'+again.id;
+  const quoteFields={...fields,quoteId:next.id,payment:'PREPAID'};
+  await post(quoteOrder,{...quoteFields,prepaidDeclared:'361001'}).expect(400,/lớn hơn tổng tiền/);
+  await post(quoteOrder,{...quoteFields,prepaidDeclared:'200000'}).expect(303);
+  assert.equal((await db.salesOrder.findUniqueOrThrow({where:{sourceId:again.id}})).prepaidDeclared.toString(),'200000');
 });
 
 test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiếu một lần',async t=>{

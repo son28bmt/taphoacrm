@@ -17,6 +17,12 @@
     <% if (order.destination.address) { %><dt>Người nhận</dt><dd><%= [order.destination.contactName,order.destination.phone].filter(Boolean).join(' · ') %></dd><% } %>
     <dt>Ngày giao</dt><dd><%= order.deliveryOn.toISOString().slice(0,10).split('-').reverse().join('/') %><%= order.destination.window?' · '+order.destination.window:'' %></dd>
     <dt>Thanh toán</dt><dd><%= orderPayments[order.payment] %></dd>
+    <% if (order.payment==='PREPAID') { %>
+      <dt>Trả trước theo Sale</dt><dd><%= order.prepaidDeclared===null?'Chưa ghi nhận':formatVnd(order.prepaidDeclared) %></dd>
+      <% if (order.prepaidDeclared!==null&&!payment&&['DRAFT','RETURNED','SUBMITTED'].includes(order.status)) { %>
+        <dt>Còn phải thu theo Sale</dt><dd><%= formatVnd(order.total.minus(order.prepaidDeclared)) %></dd>
+      <% } %>
+    <% } %>
     <% if (order.payment==='PREPAID'&&order.status==='SUBMITTED') { %>
       <dt>Xác nhận tiền</dt><dd><%= !payment?'Chờ kế toán xác nhận':payment.reversedAt?'Xác nhận đã được đảo. Cần trả sửa và gửi lại đơn.':'Đã xác nhận đủ tiền' %></dd>
     <% } %>
@@ -70,7 +76,7 @@
       <form class="stack" method="post" action="<%= base %>/xac-nhan-tien">
         <input type="hidden" name="_csrf" value="<%= csrf() %>">
         <input type="hidden" name="revision" value="<%= order.revision %>">
-        <p>Số tiền cần xác nhận <strong><%= formatVnd(order.total) %></strong></p>
+        <p>Tổng tiền cần nhận <strong><%= formatVnd(order.total) %></strong>. Nhập tổng số tiền thực nhận sau khi đối chiếu.</p>
         <div class="form-grid">
           <label>Số tiền thực nhận (đồng) <input name="amount" inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" required></label>
           <label>Mã chứng từ <input name="reference" maxlength="120" required></label>
@@ -208,6 +214,7 @@
         <label>Thanh toán <select name="payment"><% for (const [value,label] of Object.entries(orderPayments)) { %>
           <option value="<%= value %>" <%= value===order.payment?'selected':'' %>><%= label %></option><% } %></select></label>
       </div>
+      <%- include('order-prepayment',{payment:order.payment,prepaidDeclared:order.prepaidDeclared}) %>
       <% for (const line of order.lines) { %><fieldset class="panel stack">
         <legend><%= line.skuCode %> · <%= line.title %></legend>
         <div class="form-grid">

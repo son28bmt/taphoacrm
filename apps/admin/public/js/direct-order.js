@@ -10,6 +10,7 @@ if (composer) {
   const branchMessage=composer.querySelector('[data-sales-branch-message]');
   const save=composer.querySelector('[data-save-order]');
   const openPicker=composer.querySelector('[data-sku-open]');
+  const orderTotal=composer.querySelector('[data-order-total]');
   let picker;
   let allowWarehouseChange=()=>true;
   const canSaveItems=openPicker?setupCart():setupQuotePreview();
@@ -39,12 +40,18 @@ if (composer) {
     save.disabled=warehouseId.selectedIndex<0||deliveryPointId.selectedIndex<0||!canSaveItems();
   }
 
+  function showTotal(value) {
+    orderTotal.dataset.amount=value===null?'':String(value);
+    orderTotal.textContent=value===null?'—':vnd(value);
+    composer.dispatchEvent(new Event('order-total'));
+  }
+
   function setupQuotePreview() {
     const versions=composer.querySelectorAll('[data-quote-preview]');
     const select=composer.elements.quoteId;
     function syncQuote() {
       for (const version of versions) version.hidden=version.dataset.quotePreview!==select.value;
-      composer.querySelector('[data-order-total]').textContent=select.selectedOptions[0].dataset.total;
+      showTotal(BigInt(select.selectedOptions[0].dataset.amount));
     }
     select.addEventListener('change',syncQuote);
     syncQuote();
@@ -131,7 +138,7 @@ if (composer) {
       }
       composer.querySelector('[data-subtotal]').textContent=complete?vnd(gross):'—';
       composer.querySelector('[data-discount-total]').textContent=complete?vnd(gross-net):'—';
-      composer.querySelector('[data-order-total]').textContent=complete?vnd(net):'—';
+      showTotal(complete?net:null);
       composer.querySelector('[data-line-count]').textContent=selected.size+' SKU';
       empty.hidden=!!selected.size;
       cart.hidden=!selected.size;

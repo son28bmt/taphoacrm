@@ -439,6 +439,7 @@ model SalesOrder {
   deliveryShift  TripShift?
   deliveryRescheduleReason String? @db.VarChar(500)
   payment        SalesPayment
+  prepaidDeclared Decimal?              @db.Decimal(16, 0)
   status         SalesOrderStatus      @default(DRAFT)
   holdStatus     StockHoldStatus       @default(NONE)
   holdExpiresAt  DateTime?

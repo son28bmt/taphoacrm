@@ -13,5 +13,6 @@
       <% for (const [code,name] of Object.entries(orderPayments)) { %><option value="<%= code %>"><%= code==='COD'?'Thu hộ (COD)':name %></option><% } %>
     </select></label>
   </div>
+  <%- include('order-prepayment',{payment:'COD',prepaidDeclared:null}) %>
   <p class="notice" data-sales-branch-message hidden></p>
 </div>

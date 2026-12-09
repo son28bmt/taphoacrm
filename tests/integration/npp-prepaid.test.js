@@ -27,9 +27,9 @@ test('NPP xác nhận tiền trả trước theo phiên bản đơn và tách qu
   const sku=await setup('sku',{code:'TT-SKU',name:'Hàng trả trước',baseUnit:'CAI'});
   await db.stockBalance.create({data:{warehouseId:warehouse.id,skuId:sku.id,onHand:10}});
   const deliveryOn=todayInVietnam();
-  const create=(payment='PREPAID')=>db.salesOrder.create({data:{customerId:customer.id,ownerId:sales.id,branchId:branch.id,
+  const create=(payment='PREPAID',prepaidDeclared=null)=>db.salesOrder.create({data:{customerId:customer.id,ownerId:sales.id,branchId:branch.id,
     teamId:team.id,warehouseId:warehouse.id,deliveryPointId:point.id,destination:{name:point.name},
-    deliveryOn:dateOnly(deliveryOn),payment,total:'150000001',
+    deliveryOn:dateOnly(deliveryOn),payment,prepaidDeclared,total:'150000001',
     lines:{create:{skuId:sku.id,skuCode:sku.code,title:sku.name,position:0,quantity:1,unit:'CAI',baseUnit:'CAI',
       factor:1,baseQuantity:1,unitPrice:'150000001'}}}});
   const [salesSession,financeSession,managerSession,outsideSession,adminSession]=await Promise.all(
@@ -40,20 +40,22 @@ test('NPP xác nhận tiền trả trước theo phiên bản đơn và tách qu
   const path=id=>'/api/v1/sales-orders/'+id;
   const post=(session,order,action,revision,body={})=>session.browser.post(path(order.id)+'/'+action)
     .set('X-CSRF-Token',session.csrf).send({revision,...body});
-  const first=await create();
+  const first=await create('PREPAID','50000001');
   await post(salesSession,first,'submit',0).expect(400);
   await adminSession.browser.get('/quan-tri/van-hanh/thiet-lap').expect(200).expect(/Nhận đơn trả trước/);
   await adminSession.browser.post('/quan-tri/van-hanh/thiet-lap/prepaid-policy').type('form')
     .send({_csrf:adminSession.csrf,id:branch.id,allowPrepaid:'1'}).expect(303);
   await post(salesSession,first,'submit',0).expect(204);
   const html='/quan-tri/van-hanh/don-ban/'+first.id;
-  await financeSession.browser.get(html).expect(200).expect(/Xác nhận đủ tiền/);
+  await financeSession.browser.get(html).expect(200).expect(/Xác nhận đủ tiền/).expect(/100\.000\.000 đ/);
+  assert.equal((await db.salesOrderSubmission.findFirstOrThrow({where:{orderId:first.id}})).snapshot.prepaidDeclared,'50000001');
   await managerSession.browser.get(html).expect(200).expect(/Chờ kế toán xác nhận/);
   await post(managerSession,first,'approve',1).expect(409);
   const receipt={amount:'150000001',reference:'BANK-123'};
   await post(outsideSession,first,'prepayment',1,receipt).expect(404);
   await post(salesSession,first,'prepayment',1,receipt).expect(403);
   await post(financeSession,first,'prepayment',1,{...receipt,amount:'150000000'}).expect(400);
+  await post(financeSession,first,'prepayment',1,{...receipt,amount:'50000001'}).expect(400);
   await post(financeSession,first,'prepayment',1,receipt).expect(204);
   await post(financeSession,first,'prepayment',1,receipt).expect(204);
   await post(financeSession,first,'approve',2).expect(403);

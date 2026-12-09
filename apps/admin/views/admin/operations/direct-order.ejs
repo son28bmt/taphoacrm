@@ -42,12 +42,12 @@
       <dl class="sales-totals">
         <div><dt>Tiền hàng</dt><dd data-subtotal>0 đ</dd></div>
         <div><dt>Chiết khấu</dt><dd data-discount-total>0 đ</dd></div>
-        <div class="sales-grand-total"><dt>Tổng đơn</dt><dd data-order-total>0 đ</dd></div>
+        <div class="sales-grand-total"><dt>Tổng đơn</dt><dd data-order-total data-amount="0">0 đ</dd></div>
       </dl>
       <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9" disabled>Lưu đơn nháp <span class="sales-key">F9</span></button>
     </section>
   </form>
-  <script type="module" src="/public/js/direct-order.js?v=7"></script>
+  <script type="module" src="/public/js/direct-order.js?v=8"></script>
 <% } else { %>
   <div class="panel stack">
     <div class="sales-customer"><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>

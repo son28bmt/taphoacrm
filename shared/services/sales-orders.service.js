@@ -41,6 +41,24 @@ const orderSourceStatuses=[...activeStatuses,'WON'];
 const buyerFields={id:true,name:true,phone:true};
 const hasDestination=order=>Boolean(order.deliveryPointId||order.destination.address);
 
+function declaredPrepayment(payment,input,fallback=null) {
+  if (payment!=='PREPAID') return null;
+  if (input===undefined) return fallback;
+  const value=typeof input==='string'?input.trim():input;
+  if (value===''||value===null) return null;
+  const amount=wholeVnd.safeParse(value);
+  if (!amount.success) throw new HttpError(400,'Số tiền khách trả trước phải là số nguyên đồng không âm.');
+  return amount.data;
+}
+
+function checkDeclaredAmount(amount,total) {
+  if (amount?.gt(total)) throw new HttpError(400,'Số tiền khách trả trước không thể lớn hơn tổng tiền đơn.');
+}
+
+function sameDeclaredAmount(first,second) {
+  return first===null?second===null:second!==null&&first.eq(second);
+}
+
 function enteredDelivery(data) {
   if (data.deliveryPointId==='manual') {
     if (!data.deliveryAddress||data.deliveryAddress.length<5) throw new HttpError(400,'Nhập địa chỉ giao hàng đầy đủ.');
@@ -138,8 +156,9 @@ export async function cancelSalesOrder(db,actor,rawId,body) {
 }
 
 function orderSnapshot(order) {
-  const {destination,warehouseId,payment,quoteId}=order;
+  const {destination,warehouseId,payment,quoteId,prepaidDeclared}=order;
   return {destination,deliveryOn:order.deliveryOn.toISOString().slice(0,10),warehouseId,payment,quoteId,total:order.total.toString(),
+    prepaidDeclared:prepaidDeclared?.toString()??null,
     lines:order.lines.map(({skuCode,title,quantity,unit,baseUnit,baseQuantity,factor,unitPrice,discountPercent})=>({
       skuCode,title,quantity,unit,baseUnit,baseQuantity:baseQuantity.toString(),factor:factor.toString(),
       unitPrice:unitPrice.toString(),discountPercent:discountPercent.toString()
@@ -180,16 +199,18 @@ export async function amendSalesOrder(db,actor,rawId,body) {
       const byId=new Map(skus.map(sku=>[sku.id,sku]));
       for (const line of changedQuantities) verifyMinimum(byId.get(line.skuId),line.skuCode,line.quantity,line.factor);
     }
-    if (!updated.length&&order.payment===payment&&+order.deliveryOn===+deliveryOn) return;
+    const prepaidDeclared=declaredPrepayment(payment,body.prepaidDeclared,order.prepaidDeclared);
+    if (!updated.length&&order.payment===payment&&+order.deliveryOn===+deliveryOn&&sameDeclaredAmount(prepaidDeclared,order.prepaidDeclared)) return;
     const total=lines.reduce((value,line)=>value.plus(calculateSalesAmount(line.quantity,line.unitPrice,line.discountPercent)),new Prisma.Decimal(0));
+    checkDeclaredAmount(prepaidDeclared,total);
     const before=orderSnapshot(order);
-    const trips=await resetCommitments(tx,actor,order,reason,{status:'DRAFT',payment,deliveryOn,total,
+    const trips=await resetCommitments(tx,actor,order,reason,{status:'DRAFT',payment,deliveryOn,total,prepaidDeclared,
       ...(+order.deliveryOn!==+deliveryOn?{deliveryShift:null,deliveryRescheduleReason:null}:{})});
     for (const {id:lineId,quantity,unitPrice,discountPercent,baseQuantity} of updated) {
       await tx.salesOrderLine.update({where:{id:lineId},data:{quantity,unitPrice,discountPercent,baseQuantity}});
     }
     await audit(tx,actor,'NPP_ORDER_AMEND',id,{actingRole:'SALES',from:order.status,to:'DRAFT',reason,trips,
-      before,after:orderSnapshot({...order,lines,payment,deliveryOn,total})});
+      before,after:orderSnapshot({...order,lines,payment,deliveryOn,total,prepaidDeclared})});
   },{isolationLevel:'ReadCommitted'});
 }
 
@@ -271,6 +292,7 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
   const id=parse(uuid,rawCustomer);
   const parsed=parse(directInput,body);
   const {creationKey,warehouseId,teamId,deliveryOn,payment}=parsed;
+  const prepaidDeclared=declaredPrepayment(payment,body.prepaidDeclared);
   const shipping=enteredDelivery(parsed);
   const data={warehouseId,teamId,deliveryPointId:shipping.deliveryPointId,deliveryOn,payment};
   let entries=body.lines;
@@ -279,7 +301,9 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
   }
   entries=parse(directLinesInput,entries);
   if (new Set(entries.map(entry=>entry.skuId)).size!==entries.length) throw new HttpError(400,'Mỗi SKU chỉ xuất hiện một lần.');
-  const fingerprint=createHash('sha256').update(JSON.stringify({customerId:id,...data,entries,...(shipping.manual?{manual:shipping.manual}:{})})).digest('hex');
+  const fingerprint=createHash('sha256').update(JSON.stringify({
+    customerId:id,...data,entries,...(shipping.manual?{manual:shipping.manual}:{}),...(prepaidDeclared!==null?{prepaidDeclared}:{})
+  })).digest('hex');
   const grants=await orderGrants(db,actor,['SALES']);
   const grant=grants.find(entry=>entry.teamId===data.teamId);
   if (!grant) throw forbidden();
@@ -311,8 +335,9 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
           factor:conversion.factor,baseQuantity:conversion.factor.mul(quantity),position};
       });
       const total=lines.reduce((sum,line)=>sum.plus(calculateSalesAmount(line.quantity,line.unitPrice,line.discountPercent)),new Prisma.Decimal(0));
+      checkDeclaredAmount(prepaidDeclared,total);
       const order=await tx.salesOrder.create({data:{...data,customerId:customer.id,creationKey,creationFingerprint:fingerprint,
-        branchId:grant.branchId,ownerId:actor.id,destination,total,lines:{create:lines}}});
+        branchId:grant.branchId,ownerId:actor.id,destination,total,prepaidDeclared,lines:{create:lines}}});
       await audit(tx,actor,'NPP_ORDER_DIRECT',order.id,{actingRole:'SALES',customerId:id,branchId:grant.branchId});
       return order;
     });
@@ -325,10 +350,11 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
   }
 }
 
-function checkReplay(existing,actor,data,manual) {
+function checkReplay(existing,actor,data,manual,prepaidDeclared) {
   if (!existing) return null;
   const matches=existing.ownerId===actor.id && ['warehouseId','teamId','deliveryPointId','quoteId','payment']
     .every(field=>data[field]===existing[field]) && +existing.deliveryOn===+data.deliveryOn &&
+    sameDeclaredAmount(prepaidDeclared,existing.prepaidDeclared) &&
     (existing.deliveryPointId||(!manual?!existing.destination.address:
       existing.destination.address===manual.address&&existing.destination.window===manual.window&&
       (!manual.contactName||existing.destination.contactName===manual.contactName)&&(!manual.phone||existing.destination.phone===manual.phone)));
@@ -340,13 +366,14 @@ export async function createOrderFromQuote(db,actor,rawSource,body) {
   const sourceId=parse(uuid,rawSource);
   const parsed=parse(input,body);
   const {warehouseId,teamId,quoteId,deliveryOn,payment}=parsed;
+  const prepaidDeclared=declaredPrepayment(payment,body.prepaidDeclared);
   const shipping=enteredDelivery(parsed);
   const data={warehouseId,teamId,deliveryPointId:shipping.deliveryPointId,quoteId,deliveryOn,payment};
   const grants=await orderGrants(db,actor,['SALES']);
   const grant=grants.find(entry=>entry.teamId===data.teamId);
   if (!grant) throw forbidden();
   const previous=()=>db.salesOrder.findFirst({where:{sourceId,...visibleOrders(actor,grants)}});
-  const existing=checkReplay(await previous(),actor,data,shipping.manual);
+  const existing=checkReplay(await previous(),actor,data,shipping.manual,prepaidDeclared);
   if (existing) return existing;
   if (data.deliveryOn<dateOnly(todayInVietnam())) throw new HttpError(400,'Ngày giao không thể trước hôm nay.');
   try {
@@ -359,6 +386,7 @@ export async function createOrderFromQuote(db,actor,rawSource,body) {
         tx.quoteVersion.findFirst({where:{id:data.quoteId,requestId:sourceId},select:{items:true,total:true}})
       ]);
       if (!warehouse||!quote) throw new HttpError(400,'Kho hoặc phiên bản báo giá không hợp lệ.');
+      checkDeclaredAmount(prepaidDeclared,quote.total);
       const skus=await tx.inventorySku.findMany({where:{active:true,code:{in:quote.items.map(item=>item.sku)}},include:{units:true}});
       const skuByCode=new Map(skus.map(sku=>[sku.code.toUpperCase(),sku]));
       const lines=quote.items.map((item,position)=>{
@@ -374,7 +402,7 @@ export async function createOrderFromQuote(db,actor,rawSource,body) {
         data:{revision:{increment:1},status:'WON',lossReason:null,followUpOn:null}});
       if (!locked.count) throw new HttpError(409,'Yêu cầu vừa thay đổi. Hãy tải lại trang.');
       const order=await tx.salesOrder.create({data:{...data,sourceId,customerId:source.customerId,branchId:grant.branchId,ownerId:actor.id,
-        destination,total:quote.total,lines:{create:lines}}});
+        destination,total:quote.total,prepaidDeclared,lines:{create:lines}}});
       if (source.status!=='WON') await tx.requestHistory.create({data:{requestId:sourceId,actorId:actor.id,actorName:actor.name,
         action:'STATUS',before:{status:source.status,lossReason:source.lossReason},after:{status:'WON',lossReason:null}}});
       await audit(tx,actor,'NPP_ORDER_DRAFT',order.id,{actingRole:'SALES',sourceId,quoteId:data.quoteId,branchId:grant.branchId});
@@ -382,7 +410,7 @@ export async function createOrderFromQuote(db,actor,rawSource,body) {
     });
   } catch(error) {
     if (error.code==='P2002'||error.code==='P2034'||error.status===409) {
-      const order=checkReplay(await previous(),actor,data,shipping.manual);
+      const order=checkReplay(await previous(),actor,data,shipping.manual,prepaidDeclared);
       if (order) return order;
     }
     throw error;

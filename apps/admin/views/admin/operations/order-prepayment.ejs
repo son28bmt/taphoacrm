@@ -1,0 +1,9 @@
+<div class="stack" data-order-prepayment <%= payment==='PREPAID'?'':'hidden' %>>
+  <label>Số tiền khách trả trước (đồng)
+    <input name="prepaidDeclared" inputmode="numeric" pattern="0|[1-9][0-9]{0,15}" maxlength="16"
+      value="<%= prepaidDeclared??'' %>" placeholder="0" <%= payment==='PREPAID'?'':'disabled' %>>
+  </label>
+  <small class="muted">Nhập số khách đã đưa. Kế toán sẽ đối chiếu khoản tiền trước khi duyệt đơn.</small>
+  <p class="muted" data-prepaid-remaining hidden aria-live="polite"></p>
+</div>
+<script type="module" src="/public/js/order-prepayment.js?v=1"></script>
