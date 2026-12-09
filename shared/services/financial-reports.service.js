@@ -10,7 +10,7 @@ import { optionalText,parse,text,uuid } from '../utils/validation.js';
 
 export const financialReports={ 'doanh-thu':'Doanh thu','loi-nhuan':'Lợi nhuận gộp','lai-lo':'Lãi/lỗ vận hành'};
 export const expenseCategories={TRANSPORT:'Vận chuyển',WAREHOUSE:'Kho bãi',PAYROLL:'Nhân sự',OTHER:'Chi phí khác'};
-const paymentLabels={COD:'Thu hộ',PREPAID:'Trả trước',CREDIT:'Công nợ'};
+const paymentLabels={COD:'Thu hộ',PREPAID:'Trả trước',CREDIT:'Công nợ',FIELD:'Bán tại điểm'};
 const zero=new Prisma.Decimal(0);
 const dayInput=text(10,10).transform(dateOnly);
 const optionalDay=text(10,10).or(z.literal('')).optional();
@@ -32,6 +32,68 @@ function summarize(bucket) {
   return {...bucket,gross,net:gross?.minus(bucket.expenses)??null};
 }
 
+async function revenueInputs(db,scope,fieldScope,range) {
+  const [deliveries,fieldSales]=await Promise.all([
+    db.deliveryConfirmationLine.findMany({where:{delivered:{gt:0},confirmation:{createdAt:range,stop:{order:scope}}},select:{
+      delivered:true,baseCost:true,orderLine:{select:{factor:true,unitPrice:true,discountPercent:true}},
+      confirmation:{select:{createdAt:true,stop:{select:{order:{select:{payment:true,owner:{select:{id:true,name:true}}}}}}}}
+    }}),
+    db.fieldSaleLine.findMany({where:{sale:{status:'POSTED',postedAt:range,handover:fieldScope}},
+      select:{quantity:true,amount:true,lotLine:{select:{factor:true,baseCost:true}},
+        sale:{select:{postedAt:true,handover:{select:{sale:{select:{id:true,name:true}}}}}}}})
+  ]);
+  return [
+    ...deliveries.map(({delivered,baseCost,orderLine,confirmation})=>({
+      revenue:calculateSalesAmount(delivered.div(orderLine.factor),orderLine.unitPrice,orderLine.discountPercent),
+      cost:baseCost?.mul(delivered).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP),
+      owner:confirmation.stop.order.owner,payment:confirmation.stop.order.payment,date:confirmation.createdAt
+    })),
+    ...fieldSales.map(({quantity,amount,lotLine,sale})=>({revenue:amount,
+      cost:lotLine.baseCost?.mul(lotLine.factor).mul(quantity).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP),
+      owner:sale.handover.sale,payment:'FIELD',date:sale.postedAt}))
+  ];
+}
+
+function applyRevenue(bucket,revenue,cost) {
+  bucket.revenue=bucket.revenue.plus(revenue);
+  if (cost===undefined) {
+    bucket.missing++;
+    bucket.missingRevenue=bucket.missingRevenue.plus(revenue);
+  } else bucket.cost=bucket.cost.plus(cost);
+}
+
+export async function salesPerformance(db,actor,query) {
+  const grants=await operationsGrants(db,actor,['SALES','FIELD_SALES','ACCOUNTANT','MANAGER']);
+  const admin=actor.roleCode==='ADMIN';
+  const supervisors=grants.filter(grant=>['ACCOUNTANT','MANAGER'].includes(grant.role));
+  const ownGrants=grants.filter(grant=>['SALES','FIELD_SALES'].includes(grant.role));
+  if (!admin&&!supervisors.length&&!ownGrants.length) throw forbidden();
+  const ownOnly=!admin&&!supervisors.length;
+  const input=parse(z.object({saleId:branchInput,from:optionalDay,to:optionalDay}),query);
+  if (ownOnly&&input.saleId&&input.saleId!==actor.id) throw forbidden();
+  const today=todayInVietnam();
+  const to=input.to||today;
+  const from=input.from||to.slice(0,8)+'01';
+  const range=dateRange(from,to);
+  if (+dateOnly(to)- +dateOnly(from)>365*86400000) throw new HttpError(400,'Chọn kỳ báo cáo tối đa 366 ngày.');
+  const scope=admin?{}:{OR:(ownOnly?ownGrants:supervisors).map(grant=>({branchId:grant.branchId,
+    ...(grant.teamId?{teamId:grant.teamId}:{})}))};
+  const fieldScope=admin?{}:{OR:(ownOnly?ownGrants:supervisors).map(grant=>({warehouse:{branchId:grant.branchId},
+    ...(grant.teamId?{teamId:grant.teamId}:{})}))};
+  const lines=await revenueInputs(db,{...scope,ownerId:ownOnly?actor.id:undefined},
+    {...fieldScope,saleId:ownOnly?actor.id:undefined},range);
+  const owners=new Map();
+  for (const line of lines) {
+    if (!owners.has(line.owner.id)) owners.set(line.owner.id,{...totals(),owner:line.owner});
+    applyRevenue(owners.get(line.owner.id),line.revenue,line.cost);
+  }
+  const available=[...owners.values()];
+  const rows=(input.saleId?available.filter(row=>row.owner.id===input.saleId):available)
+    .map(summarize).sort((a,b)=>b.revenue.comparedTo(a.revenue));
+  return {rows,staff:available.map(row=>row.owner).sort((a,b)=>a.name.localeCompare(b.name,'vi')),ownOnly,
+    from,to,saleId:input.saleId||'',total:rows.reduce((sum,row)=>sum.plus(row.revenue),zero)};
+}
+
 export async function financialReport(db,actor,query,mode) {
   const branches=await financeBranches(db,actor);
   const filters=parse(z.object({branchId:branchInput,from:optionalDay,to:optionalDay}),query);
@@ -45,11 +107,7 @@ export async function financialReport(db,actor,query,mode) {
   if (filters.branchId&&!branches.some(branch=>branch.id===filters.branchId)) throw forbidden();
   const branchScope={in:filters.branchId?[filters.branchId]:branches.map(branch=>branch.id)};
   const [lines,expenses]=await Promise.all([
-    db.deliveryConfirmationLine.findMany({where:{delivered:{gt:0},
-      confirmation:{createdAt:range,stop:{order:{branchId:branchScope}}}},select:{
-      delivered:true,baseCost:true,orderLine:{select:{factor:true,unitPrice:true,discountPercent:true}},
-      confirmation:{select:{createdAt:true,stop:{select:{order:{select:{payment:true}}}}}}
-    }}),
+    revenueInputs(db,{branchId:branchScope},{warehouse:{branchId:branchScope}},range),
     db.operatingExpense.findMany({where:{branchId:branchScope,bookedOn:{gte:fromDate,lte:toDate}},
       include:{branch:{select:{name:true}},actor:{select:{name:true}}},orderBy:[{bookedOn:'desc'},{id:'desc'}]})
   ]);
@@ -60,20 +118,10 @@ export async function financialReport(db,actor,query,mode) {
     const key=periodKey(day);
     if (!periods.has(key)) periods.set(key,totals());
   }
-  for (const {delivered,baseCost,orderLine,confirmation} of lines) {
-    const {factor,unitPrice,discountPercent}=orderLine;
-    const revenue=calculateSalesAmount(delivered.div(factor),unitPrice,discountPercent);
-    const day=todayInVietnam(confirmation.createdAt);
-    const payment=confirmation.stop.order.payment;
+  for (const {revenue,cost,date,payment} of lines) {
+    const day=todayInVietnam(date);
     payments.set(payment,(payments.get(payment)??zero).plus(revenue));
-    const cost=baseCost?.mul(delivered).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP);
-    for (const bucket of [data,periods.get(periodKey(day))]) {
-      bucket.revenue=bucket.revenue.plus(revenue);
-      if (cost===undefined) {
-        bucket.missing++;
-        bucket.missingRevenue=bucket.missingRevenue.plus(revenue);
-      } else bucket.cost=bucket.cost.plus(cost);
-    }
+    for (const bucket of [data,periods.get(periodKey(day))]) applyRevenue(bucket,revenue,cost);
   }
   for (const expense of expenses) {
     if (expense.voidedAt) continue;

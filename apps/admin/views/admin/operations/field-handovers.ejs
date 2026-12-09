@@ -1,0 +1,24 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <% if (data.canCreate) { %><a class="button" href="<%= root %>/moi">Lập phiếu bàn giao</a><% } %>
+</div>
+<% if (data.overdue) { %><p class="alert"><a class="inline-link" href="<%= root %>?status=OVERDUE"><%= data.overdue %> phiếu quá hạn đối soát</a></p><% } %>
+<form class="panel filter" method="get">
+  <label>Trạng thái <select name="status"><option value="">Tất cả</option>
+    <% for (const [id,label] of Object.entries(handoverStatuses)) { %><option value="<%= id %>" <%= id===data.status?'selected':'' %>><%= label %></option><% } %>
+  </select></label><button type="submit">Lọc</button>
+</form>
+<section class="panel stack">
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Phiếu</th><th>Sale</th><th>Kho giao</th><th>Hạn bán</th><th>Trạng thái</th><th class="numeric">Còn phải nộp</th></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td><a class="inline-link" href="<%= root %>/<%= row.id %>"><%= row.reference %></a></td>
+      <td><%= row.sale.name %></td><td><%= row.warehouse.name %> · <%= row.warehouse.branch.name %></td>
+      <td><%= row.endsOn.toISOString().slice(0,10).split('-').reverse().join('/') %></td><td><%= handoverStatuses[row.displayStatus] %></td>
+      <td class="numeric"><%= row.expected===null?'—':formatVnd(row.expected.minus(row.received)) %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Không có phiếu phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

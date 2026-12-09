@@ -1,0 +1,117 @@
+<%- include('../../partials/admin-header') %>
+<% const {row,sales,summary,actions,status}=data; const base=root+'/'+row.id; %>
+<p><a class="inline-link" href="<%= root %>">Danh sách phiếu</a></p>
+<section class="panel stack">
+  <div class="section-head"><h2><%= row.reference %></h2><strong><%= handoverStatuses[status] %></strong></div>
+  <dl class="facts">
+    <dt>Sale nhận hàng</dt><dd><%= row.sale.name %></dd>
+    <dt>Kho giao</dt><dd><%= row.warehouse.branch.name %> · <%= row.warehouse.name %></dd>
+    <dt>Hạn bán</dt><dd><%= row.endsOn.toISOString().slice(0,10).split('-').reverse().join('/') %></dd>
+    <dt>KPI doanh thu</dt><dd><%= formatVnd(summary.revenue) %><% if (row.targetRevenue.gt(0)) { %> / <%= formatVnd(row.targetRevenue) %> · <%= summary.revenue.gte(row.targetRevenue)?'Đạt KPI':'Chưa đạt KPI' %><% } %></dd>
+    <dt>Tiền hàng bán theo giá giao</dt><dd><%= formatVnd(summary.inventoryDue) %></dd>
+  </dl>
+  <% if (status==='OVERDUE') { %><p class="alert">Phiếu đã hết hạn bán. Kế toán cần đối soát tiền và hàng còn lại.</p><% } %>
+  <div class="table-scroll"><table>
+    <thead><tr><th>SKU</th><th>ĐVT</th><th class="numeric">Giao</th><th class="numeric">Đã bán</th><th class="numeric">Còn bán được</th>
+      <th class="numeric">Đã trả</th><th class="numeric">Thiếu</th><th class="numeric">Giá giao</th><th class="numeric">Giá sàn</th></tr></thead>
+    <tbody><% for (const line of row.lines) { %><tr>
+      <td><%= line.sku.code %> · <%= line.sku.name %></td><td><%= orderUnits[line.unit] %></td>
+      <td class="numeric"><%= line.quantity %></td><td class="numeric"><%= summary.sold.get(line.id)||0 %></td>
+      <td class="numeric"><%= line.available %></td><td class="numeric"><%= line.returned %></td>
+      <td class="numeric"><%= line.missing %></td><td class="numeric"><%= formatVnd(line.unitCharge) %></td>
+      <td class="numeric"><%= formatVnd(line.floorPrice) %></td>
+    </tr><% } %></tbody>
+  </table></div>
+  <% if (row.status==='PENDING'&&actions.approve) { %>
+    <form class="stack" method="post" action="<%= base %>/duyet">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+      <div><button type="submit">Duyệt cấp hàng và trừ tồn kho</button></div>
+    </form>
+    <details class="task-panel"><summary>Từ chối phiếu</summary>
+      <form class="stack" method="post" action="<%= base %>/tu-choi">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+        <label>Lý do <input name="reason" minlength="3" maxlength="300" required></label>
+        <div><button type="submit" class="secondary">Từ chối</button></div>
+      </form>
+    </details>
+  <% } %>
+</section>
+<% if (status==='ACTIVE'&&actions.sell&&row.lines.some(line=>line.available)) { %>
+<section class="panel stack">
+  <h2>Lập đơn bán tại điểm</h2>
+  <form class="stack" action="<%= base %>/ban" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+    <input type="hidden" name="requestKey" value="<%= requestKey %>">
+    <div class="form-grid">
+      <label>Cửa hàng / tên khách <input name="customerName" minlength="2" maxlength="120" required></label>
+      <label>Mã phiếu thu hoặc tham chiếu thanh toán <input name="reference" minlength="2" maxlength="120"></label>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mặt hàng</th><th>Còn</th><th>Số bán</th><th>Đơn giá (đ)</th><th>Chiết khấu (%)</th></tr></thead>
+      <tbody><% for (const line of row.lines.filter(line=>line.available)) { %><tr>
+        <td><%= line.sku.code %> · <%= line.sku.name %></td><td><%= line.available %> <%= orderUnits[line.unit] %></td>
+        <td><input aria-label="Số bán <%= line.sku.code %>" name="qty_<%= line.id %>" type="number" min="0" max="<%= line.available %>" value="0"></td>
+        <td><input aria-label="Giá bán <%= line.sku.code %>" name="price_<%= line.id %>" type="number" min="1" max="100000000" value="<%= line.floorPrice %>"></td>
+        <td><input aria-label="Chiết khấu <%= line.sku.code %>" name="discount_<%= line.id %>" type="number" min="0" max="100" step="0.01" value="0"></td>
+      </tr><% } %></tbody>
+    </table></div>
+    <p class="muted">Đơn trong hạn mức giá cần có tham chiếu thu tiền khi ghi bán. Đơn ngoại lệ giữ hàng để chờ duyệt giá, sau đó Sale xác nhận giao và thu tiền.</p>
+    <div><button type="submit">Ghi đơn bán</button></div>
+  </form>
+</section>
+<% } %>
+<section class="panel stack">
+  <h2>Đơn bán trong phiếu</h2>
+  <% if (!sales.length) { %><p class="muted">Chưa có đơn bán.</p><% } %>
+  <% for (const sale of sales) { %><article class="panel stack" id="don-<%= sale.id %>">
+    <p><strong><%= sale.customerName %></strong> · <%= fieldSaleStatuses[sale.status] %> · <%= formatVnd(sale.total) %></p>
+    <p class="muted"><%= sale.reference %> · <%= formatDate(sale.createdAt) %></p>
+    <ul><% for (const line of sale.lines) { %><li><%= line.lotLine.sku.name %> · <%= line.quantity %> <%= orderUnits[line.lotLine.unit] %>
+      × <%= formatVnd(line.unitPrice) %> · Chiết khấu <%= line.discount %>% · Thành tiền <%= formatVnd(line.amount) %></li><% } %></ul>
+    <% if (sale.note) { %><p><%= sale.note %></p><% } %>
+    <% if (['PENDING_PRICE','APPROVED_PRICE'].includes(sale.status)&&actions.review) { %>
+      <form class="filter" method="post" action="<%= base %>/don/<%= sale.id %>/duyet">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+        <label>Ghi chú quyết định <input name="note" minlength="3" maxlength="300" required></label>
+        <% if (sale.status==='PENDING_PRICE'&&status==='ACTIVE') { %><button type="submit">Duyệt giá</button><% } %>
+        <button class="secondary" formaction="<%= base %>/don/<%= sale.id %>/tu-choi" type="submit">Từ chối đơn</button>
+      </form>
+    <% } %>
+    <% if (sale.status==='APPROVED_PRICE'&&actions.sell&&status==='ACTIVE') { %>
+      <form class="filter" method="post" action="<%= base %>/don/<%= sale.id %>/hoan-tat">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+        <label>Tham chiếu thu tiền <input name="reference" minlength="2" maxlength="120" required></label>
+        <button type="submit">Xác nhận giao và thu tiền</button>
+      </form>
+    <% } %>
+  </article><% } %>
+</section>
+<% if (row.status==='ACTIVE'&&actions.approve) { %>
+<section class="panel stack" id="doi-soat">
+  <h2>Đối soát và nhận hàng dư</h2>
+  <% if (sales.some(sale=>['PENDING_PRICE','APPROVED_PRICE'].includes(sale.status))) { %><p class="notice">Hoàn tất hoặc từ chối các đơn ngoại lệ đang mở trước khi chốt phiếu.</p>
+  <% } else { %><form class="stack" method="post" action="<%= base %>/doi-soat" data-confirm="Chốt phiếu với số hàng thực nhận và tiền thực nộp này?">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+    <div class="form-grid">
+      <% for (const line of row.lines) { %><label>Thực trả <%= line.sku.code %> (<%= orderUnits[line.unit] %>, còn <%= line.available %>)
+        <input type="number" min="0" max="<%= line.available %>" name="return_<%= line.id %>" value="<%= line.available?'':'0' %>" required></label><% } %>
+      <label>Tiền Sale thực nộp (đồng) <input name="received" inputmode="numeric" pattern="[0-9]{1,16}" required></label>
+      <label>Mã chứng từ nộp <input name="reference" minlength="2" maxlength="120" required></label>
+      <label class="full">Lý do nếu thiếu hàng hoặc tiền <textarea name="resolution" rows="2" maxlength="300"></textarea></label>
+    </div>
+    <p class="muted">Tiền phải nộp tính theo giá giao của hàng đã bán và hàng thiếu. Số còn thiếu được ghi trên phiếu sau khi đối soát.</p>
+    <div><button type="submit">Chốt đối soát</button></div>
+  </form><% } %>
+</section>
+<% } else if (row.status==='SETTLED'||row.status==='REJECTED') { %>
+<section class="panel stack" id="doi-soat">
+  <h2><%= handoverStatuses[status] %></h2>
+  <% if (row.status==='SETTLED') { %><dl class="facts">
+    <dt>Phải nộp</dt><dd><%= formatVnd(row.expected) %></dd>
+    <dt>Đã nộp</dt><dd><%= formatVnd(row.received) %></dd>
+    <dt>Nợ Sale</dt><dd><%= formatVnd(row.expected.minus(row.received)) %></dd>
+    <dt>Chứng từ</dt><dd><%= row.settlementRef %> · <%= formatDate(row.settledAt) %></dd>
+  </dl><% } %>
+  <% if (row.resolution) { %><p><%= row.resolution %></p><% } %>
+</section><% } %>
+</main></div></div></body></html>

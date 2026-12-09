@@ -19,6 +19,7 @@
     <a class="button <%= key===mode?'':'secondary' %>" href="<%= financeRoot+'/'+key+'?'+query %>" <%= key===mode?'aria-current=page':'' %>><%= label %></a>
   <% } %>
   <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="<%= costRoot %>">Giá vốn SKU</a><% } %>
+  <a class="inline-link" href="<%= financeRoot %>/theo-sale?from=<%= filter.from %>&amp;to=<%= filter.to %>">Báo cáo theo Sale</a>
 </nav>
 <form class="panel filter" method="get" action="<%= currentPath %>">
   <label>Chi nhánh <select name="branchId"><option value="">Tất cả chi nhánh</option>

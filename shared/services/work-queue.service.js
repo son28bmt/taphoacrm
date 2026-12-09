@@ -10,10 +10,10 @@ import { parse } from '../utils/validation.js';
 export const workGroups={
   requests:'Yêu cầu khách hàng',orders:'Đơn bán',prices:'Duyệt giá ngoại lệ',stock:'Đơn kho cần xử lý',
   dispatch:'Đơn chờ xếp chuyến',trips:'Chuyến giao',returns:'Hàng chờ nhập hoàn',
-  transfers:'Chênh lệch chuyển kho',settlements:'Đối soát thu hộ'
+  transfers:'Chênh lệch chuyển kho',settlements:'Đối soát thu hộ',field:'Bàn giao hàng Sale'
 };
 const ops='/quan-tri/van-hanh';
-const roles=['SALES','MANAGER','ACCOUNTANT','PRICE_APPROVER','WAREHOUSE','DISPATCHER','DRIVER'];
+const roles=['SALES','MANAGER','ACCOUNTANT','PRICE_APPROVER','WAREHOUSE','DISPATCHER','DRIVER','FIELD_SALES'];
 const handoffLabels={NPP_ORDER_APPROVE:'Đơn đã được duyệt',NPP_ORDER_RETURN:'Đơn được trả sửa',
   NPP_STOCK_PICK:'Kho đã cập nhật số soạn',NPP_STOCK_ISSUE:'Kho đã ghi phiếu xuất',NPP_DELIVERY_CONFIRM:'Tài xế đã lưu kết quả giao'};
 
@@ -122,6 +122,21 @@ async function queues(db,actor) {
     stops:{some:{order:{payment:'COD'}},none:{result:null}},OR:[{settlement:null},{settlement:{is:{status:'DISPUTED'}}}]},
   tripView,datedTrip,row=>({title:row.routeName,detail:row.driver.name,day:row.day,
     label:row.settlement?'Cần xử lý chênh lệch':'Chờ ghi nhận tiền thực nhận',href:ops+'/doi-soat/'+row.id}));
+  const fieldBranches=ids('FIELD_SALES','branchId'),priceBranches=ids('PRICE_APPROVER','branchId'),managers=ids('MANAGER','branchId');
+  if (accountantBranches.length||fieldBranches.length||priceBranches.length||managers.length) {
+    define.field=work(db.saleHandover,{OR:[
+      {status:'PENDING',warehouse:{branchId:{in:accountantBranches}},...(admin?{}:{createdById:{not:actor.id},saleId:{not:actor.id}})},
+      {status:'ACTIVE',endsOn:{lt:today},OR:[
+        {warehouse:{branchId:{in:accountantBranches}}},
+        ...scopes('MANAGER').map(grant=>({warehouse:{branchId:grant.branchId},...(grant.teamId?{teamId:grant.teamId}:{})}))
+      ]},
+      {status:'ACTIVE',warehouse:{branchId:{in:priceBranches}},sales:{some:{status:'PENDING_PRICE'}},...(admin?{}:{saleId:{not:actor.id}})},
+      {status:'ACTIVE',endsOn:{gte:today},warehouse:{branchId:{in:fieldBranches}},saleId:actor.id,sales:{some:{status:'APPROVED_PRICE'}}}
+    ]},{id:true,reference:true,endsOn:true,status:true,sale:{select:{name:true}}},[{endsOn:'asc'},{id:'asc'}],
+    row=>({title:row.reference,detail:row.sale.name,day:row.endsOn,
+      label:row.status==='PENDING'?'Chờ duyệt cấp hàng':row.endsOn<today?'Quá hạn · Cần đối soát':'Cần xử lý đơn ngoại lệ',
+      href:ops+'/sale/giao-hang/'+row.id}));
+  }
   return define;
 }
 

@@ -70,6 +70,7 @@ enum OperationsRole {
   DISPATCHER
   DRIVER
   PRICE_APPROVER
+  FIELD_SALES
 }
 
 enum SalesOrderStatus {
@@ -111,6 +112,8 @@ enum StockMovementType {
   TRANSFER_OUT
   TRANSFER_IN
   TRANSFER_RETURN
+  FIELD_ISSUE
+  FIELD_RETURN
 }
 
 enum TripStatus {
@@ -715,6 +718,7 @@ model DeliveryRoute {
   code     String @db.VarChar(30)
   name     String @db.VarChar(120)
   trips    DeliveryTrip[]
+  saleAssignments SaleRouteAssignment[]
 
   @@unique([zoneId,code])
 }
@@ -735,6 +739,7 @@ model Warehouse {
   outgoingTransfers StockTransfer[] @relation("TransferSource")
   incomingTransfers StockTransfer[] @relation("TransferDestination")
   deliveryTrips DeliveryTrip[]
+  saleHandovers SaleHandover[]
 
   @@unique([branchId, code])
 }
@@ -747,6 +752,7 @@ model SalesTeam {
   name      String            @db.VarChar(120)
   access    OperationsAccess[]
   salesOrders SalesOrder[]
+  saleHandovers SaleHandover[]
 
   @@unique([branchId, code])
 }
@@ -803,6 +809,7 @@ model InventorySku {
   stockMovements StockMovement[]
   standardCost   SkuStandardCost?
   transferLines  StockTransferLine[]
+  saleHandoverLines SaleHandoverLine[]
 }
 
 model SkuStandardCost {
@@ -877,6 +884,8 @@ model User {
   tripResolutions TripSettlement[] @relation("TripSettledBy")
   recordedExpenses OperatingExpense[] @relation("ExpenseRecorder")
   voidedExpenses OperatingExpense[] @relation("ExpenseVoider")
+  saleRouteAssignments SaleRouteAssignment[]
+  saleHandovers SaleHandover[]
 }
 
 model Customer {
@@ -1137,4 +1146,133 @@ model RateBucket {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+enum SaleHandoverStatus {
+  PENDING
+  ACTIVE
+  SETTLED
+  REJECTED
+}
+
+enum FieldSaleStatus {
+  PENDING_PRICE
+  APPROVED_PRICE
+  POSTED
+  REJECTED
+}
+
+enum SaleVisitOutcome {
+  VISITED
+  INTERESTED
+  ORDERED
+  UNAVAILABLE
+}
+
+model SaleRouteAssignment {
+  id        String @id @default(uuid()) @db.Char(36)
+  saleId    String @db.Char(36)
+  sale      User @relation(fields:[saleId],references:[id],onDelete:Restrict)
+  routeId   String @db.Char(36)
+  route     DeliveryRoute @relation(fields:[routeId],references:[id],onDelete:Restrict)
+  active    Boolean @default(true)
+  visits    SaleVisit[]
+  createdAt DateTime @default(now())
+
+  @@unique([saleId,routeId])
+}
+
+model SaleVisit {
+  id           String @id @default(uuid()) @db.Char(36)
+  assignmentId String @db.Char(36)
+  assignment   SaleRouteAssignment @relation(fields:[assignmentId],references:[id],onDelete:Restrict)
+  customerId   String @db.Char(36)
+  customerName String @db.VarChar(120)
+  outcome      SaleVisitOutcome
+  note         String? @db.VarChar(500)
+  createdAt    DateTime @default(now())
+
+  @@index([assignmentId,createdAt])
+}
+
+model SaleHandover {
+  id            String @id @default(uuid()) @db.Char(36)
+  warehouseId   String @db.Char(36)
+  warehouse     Warehouse @relation(fields:[warehouseId],references:[id],onDelete:Restrict)
+  saleId        String @db.Char(36)
+  sale          User @relation(fields:[saleId],references:[id],onDelete:Restrict)
+  teamId        String @db.Char(36)
+  team          SalesTeam @relation(fields:[teamId],references:[id],onDelete:Restrict)
+  createdById   String @db.Char(36)
+  createdAt     DateTime @default(now())
+  approvedAt    DateTime?
+  settledAt     DateTime?
+  endsOn        DateTime @db.Date
+  status        SaleHandoverStatus @default(PENDING)
+  revision      Int @default(0)
+  reference     String @db.VarChar(120)
+  targetRevenue Decimal @db.Decimal(16,0)
+  received      Decimal? @db.Decimal(16,0)
+  expected      Decimal? @db.Decimal(16,0)
+  settlementRef String? @db.VarChar(120)
+  resolution    String? @db.VarChar(300)
+  lines         SaleHandoverLine[]
+  sales         FieldSale[]
+
+  @@index([warehouseId,status,endsOn])
+  @@index([saleId,status])
+}
+
+model SaleHandoverLine {
+  id            String @id @default(uuid()) @db.Char(36)
+  handoverId    String @db.Char(36)
+  handover      SaleHandover @relation(fields:[handoverId],references:[id],onDelete:Restrict)
+  skuId         String @db.Char(36)
+  sku           InventorySku @relation(fields:[skuId],references:[id],onDelete:Restrict)
+  unit          OrderUnit
+  factor        Decimal @db.Decimal(12,3)
+  quantity      Int
+  available     Int
+  unitCharge    Decimal @db.Decimal(16,0)
+  floorPrice    Decimal @db.Decimal(16,0)
+  baseCost      Decimal? @db.Decimal(16,2)
+  returned      Int @default(0)
+  missing       Int @default(0)
+  soldLines     FieldSaleLine[]
+
+  @@unique([handoverId,skuId])
+  @@index([skuId])
+}
+
+model FieldSale {
+  id           String @id @default(uuid()) @db.Char(36)
+  requestKey   String @unique @db.Char(36)
+  fingerprint  String @db.Char(64)
+  handoverId   String @db.Char(36)
+  handover     SaleHandover @relation(fields:[handoverId],references:[id],onDelete:Restrict)
+  customerName String @db.VarChar(120)
+  reference    String @db.VarChar(120)
+  total        Decimal @db.Decimal(16,0)
+  status       FieldSaleStatus
+  createdAt    DateTime @default(now())
+  postedAt     DateTime?
+  note         String? @db.VarChar(300)
+  lines        FieldSaleLine[]
+
+  @@index([handoverId,status])
+  @@index([postedAt])
+}
+
+model FieldSaleLine {
+  saleId     String @db.Char(36)
+  sale       FieldSale @relation(fields:[saleId],references:[id],onDelete:Restrict)
+  lotLineId  String @db.Char(36)
+  lotLine    SaleHandoverLine @relation(fields:[lotLineId],references:[id],onDelete:Restrict)
+  quantity   Int
+  unitPrice  Decimal @db.Decimal(16,0)
+  discount   Decimal @db.Decimal(5,2)
+  amount     Decimal @db.Decimal(16,0)
+
+  @@id([saleId,lotLineId])
+  @@index([lotLineId])
 }

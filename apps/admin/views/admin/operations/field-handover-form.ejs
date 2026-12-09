@@ -1,0 +1,42 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<p><a class="inline-link" href="<%= root %>">Danh sách phiếu</a></p>
+<% if (!data.warehouse) { %>
+  <p class="panel muted">Chưa có kho để giao hàng cho Sale.</p>
+<% } else { %>
+  <form class="panel filter" method="get" action="<%= root %>/moi">
+    <label>Kho giao <select name="warehouseId">
+      <% for (const warehouse of data.warehouses) { %><option value="<%= warehouse.id %>" <%= warehouse.id===data.warehouse.id?'selected':'' %>><%= warehouse.branch.name %> · <%= warehouse.name %></option><% } %>
+    </select></label><button type="submit" class="secondary">Chọn kho</button>
+  </form>
+  <% if (!data.staff.length) { %><p class="panel muted">Chi nhánh này cần có người được cấp cả quyền Sale và Sale đi thị trường.</p>
+  <% } else { %>
+  <form class="panel stack" method="post" data-field-handover data-lookup="<%= root %>/mat-hang" data-units="<%= JSON.stringify(orderUnits) %>">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="warehouseId" value="<%= data.warehouse.id %>">
+    <input type="hidden" name="lines">
+    <div class="form-grid">
+      <label>Mã phiếu / ghi chú <input name="reference" minlength="3" maxlength="120" required></label>
+      <label>Sale nhận hàng <select name="saleId" required><option value="">Chọn Sale</option>
+        <% for (const staff of data.staff) { %><option value="<%= staff.id %>"><%= staff.name %></option><% } %>
+      </select></label>
+      <label>Hạn bán đến hết ngày <input type="date" name="endsOn" min="<%= today %>" value="<%= endsOn %>" required></label>
+      <label>KPI doanh thu (đồng) <input name="targetRevenue" inputmode="numeric" pattern="[0-9]{1,16}" value="0" required></label>
+    </div>
+    <%- include('sku-picker',{categories:data.categories,shortcut:false}) %>
+    <p class="muted">Số lượng giao là KPI theo từng mặt hàng. Giá giao dùng để tính tiền phải nộp. Giá sàn là mức thấp nhất Sale được tự quyết sau chiết khấu.</p>
+    <div class="table-scroll" data-handover-table hidden><table>
+      <thead><tr><th>Mặt hàng</th><th>Đơn vị giao</th><th>Số lượng</th><th>Giá giao (đ)</th><th>Giá sàn (đ)</th><th>Thao tác</th></tr></thead>
+      <tbody data-handover-lines></tbody>
+    </table></div>
+    <template data-handover-template><tr>
+      <td data-name></td><td><select data-unit aria-label="Đơn vị giao" required></select></td>
+      <td><input data-qty aria-label="Số lượng giao" type="number" min="1" max="1000000" value="1" required></td>
+      <td><input data-charge aria-label="Giá giao" type="number" min="1" max="100000000" required></td>
+      <td><input data-floor aria-label="Giá sàn" type="number" min="1" max="100000000" required></td>
+      <td><button class="secondary" type="button" data-remove>Bỏ</button></td>
+    </tr></template>
+    <div><button type="submit" disabled data-save-handover>Lưu phiếu chờ kế toán duyệt</button></div>
+  </form>
+  <script type="module" src="/public/js/field-handover.js?v=1"></script>
+  <% } %>
+<% } %>
+</main></div></div></body></html>

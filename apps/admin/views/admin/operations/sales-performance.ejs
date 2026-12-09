@@ -1,0 +1,22 @@
+<%- include('../../partials/admin-header') %>
+<form class="panel filter" method="get">
+  <label>Từ ngày <input type="date" name="from" value="<%= data.from %>" required></label>
+  <label>Đến ngày <input type="date" name="to" value="<%= data.to %>" required></label>
+  <% if (!data.ownOnly) { %><label>Nhân viên <select name="saleId"><option value="">Tất cả</option>
+    <% for (const person of data.staff) { %><option value="<%= person.id %>" <%= data.saleId===person.id?'selected':'' %>><%= person.name %></option><% } %>
+  </select></label><% } %>
+  <button type="submit">Lọc báo cáo</button>
+</form>
+<section class="panel stack">
+  <div class="section-head"><h2>Doanh thu trong kỳ</h2><strong><%= formatVnd(data.total) %></strong></div>
+  <p class="muted">Tính theo số hàng khách thực nhận và các đơn bán tại điểm đã ghi nhận, sau chiết khấu.</p>
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Sale</th><th class="numeric">Doanh thu</th><% if (!data.ownOnly) { %><th class="numeric">Giá vốn đã chốt</th><th class="numeric">Lợi nhuận gộp</th><% } %></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td><%= row.owner.name %></td><td class="numeric"><%= formatVnd(row.revenue) %></td>
+      <% if (!data.ownOnly) { %><td class="numeric"><%= formatVnd(row.cost) %></td>
+      <td class="numeric"><%= row.gross===null?'Chưa đủ giá vốn':formatVnd(row.gross) %></td><% } %>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Kỳ này chưa có doanh thu phù hợp.</p><% } %>
+</section>
+</main></div></div></body></html>

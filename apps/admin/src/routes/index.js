@@ -6,6 +6,7 @@ import { crmRoutes } from './crm.routes.js';
 import { dashboardRoutes } from './dashboard.routes.js';
 import { exportRoutes } from './export.routes.js';
 import { operationsRoutes } from './operations.routes.js';
+import { fieldSalesRoutes } from './field-sales.routes.js';
 import { image } from '../controllers/media.controller.js';
 import { authenticate } from '../../../../shared/middleware/authenticate.js';
 import { adminOnly } from '../../../../shared/middleware/authorize.js';
@@ -23,4 +24,4 @@ routes.get('/quan-tri/viec-can-xu-ly',authenticate,async(req,res)=>{
     pager:links(path,req.query,data.page,data.hasNext)});
 });
 routes.use('/api/v1',apiRoutes);
-routes.use('/quan-tri',authRoutes,exportRoutes,dashboardRoutes,crmRoutes,cmsRoutes,operationsRoutes);
+routes.use('/quan-tri',authRoutes,exportRoutes,dashboardRoutes,crmRoutes,cmsRoutes,fieldSalesRoutes,operationsRoutes);

@@ -24,7 +24,8 @@ export const adjustmentTypes={ADJUST_IN:'Điều chỉnh tăng tồn',ADJUST_OUT
   QUARANTINE_RELEASE:'Đưa hàng cách ly về tồn bán được',QUARANTINE_DISPOSE:'Loại bỏ hàng cách ly'};
 export const movementTypes={OPENING:'Tồn đầu kỳ',RECEIPT:'Nhập hàng',HOLD:'Giữ hàng',RELEASE:'Giải phóng',ISSUE:'Xuất hàng',
   RETURN_SELLABLE:'Hoàn có thể bán',RETURN_QUARANTINE:'Hoàn cách ly',EXPIRE:'Hết hạn giữ',
-  TRANSFER_OUT:'Xuất chuyển kho',TRANSFER_IN:'Nhập chuyển kho',TRANSFER_RETURN:'Hoàn về kho gửi',...adjustmentTypes};
+  TRANSFER_OUT:'Xuất chuyển kho',TRANSFER_IN:'Nhập chuyển kho',TRANSFER_RETURN:'Hoàn về kho gửi',
+  FIELD_ISSUE:'Giao hàng cho Sale',FIELD_RETURN:'Sale trả hàng về kho',...adjustmentTypes};
 const adjustment=receipt.extend({type:z.enum(Object.keys(adjustmentTypes)),reason:reasonText});
 
 function stockReceiptReason(value) {

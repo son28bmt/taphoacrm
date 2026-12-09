@@ -17,6 +17,18 @@
         <% if (canUse('PRICE_APPROVER')) { %><%- include('work-menu-link',{href:'/quan-tri/van-hanh/don-ban?priceReview=waiting',label:'Duyệt giá ngoại lệ',group:'prices'}) %><% } %>
       </div>
     </details>
+    <% if (canUse('FIELD_SALES','SALES','MANAGER','ACCOUNTANT','PRICE_APPROVER')) { %>
+      <details class="nav-group">
+        <summary>CRM Sale</summary>
+        <div class="nav-children">
+          <% if (canUse('FIELD_SALES','MANAGER')) { %><a href="/quan-tri/van-hanh/sale/tuyen">Tuyến chào hàng</a><% } %>
+          <% if (canUse('FIELD_SALES','MANAGER','ACCOUNTANT','PRICE_APPROVER')) { %><%- include('work-menu-link',{
+            href:'/quan-tri/van-hanh/sale/giao-hang',label:'Bàn giao hàng Sale',group:'field'}) %><% } %>
+          <% if (canUse('FIELD_SALES','SALES','MANAGER','ACCOUNTANT')) { %><a href="/quan-tri/van-hanh/tai-chinh/theo-sale">Báo cáo theo Sale</a><% } %>
+          <% if (isAdmin) { %><a href="/quan-tri/van-hanh/thiet-lap?tab=quyen">Cấp quyền kiêm nhiệm</a><% } %>
+        </div>
+      </details>
+    <% } %>
     <% if (isAdmin) { %>
       <details class="nav-group">
         <summary>Hàng hóa</summary>

@@ -15,7 +15,7 @@
     "admin:create": "node scripts/create-admin.js",
     "db:backup": "node scripts/backup.js",
     "mail:check": "node scripts/check-smtp.js",
-    "test": "node --test --test-concurrency=1 tests/integration/auth.test.js tests/integration/cms-website.test.js tests/integration/crm-history.test.js tests/integration/crm-permissions.test.js tests/integration/dashboard-export.test.js tests/integration/intake-notifications.test.js tests/integration/npp-foundation.test.js tests/integration/npp-orders.test.js tests/integration/npp-stock-transfers.test.js tests/integration/npp-hold-expiry.test.js tests/integration/npp-prepaid.test.js tests/integration/npp-credit.test.js tests/integration/npp-price-review.test.js tests/integration/npp-catalog-import.test.js tests/unit/phone.test.js tests/unit/request-status.test.js",
+    "test": "node --test --test-concurrency=1 tests/integration/auth.test.js tests/integration/cms-website.test.js tests/integration/crm-history.test.js tests/integration/crm-permissions.test.js tests/integration/dashboard-export.test.js tests/integration/intake-notifications.test.js tests/integration/npp-foundation.test.js tests/integration/npp-orders.test.js tests/integration/npp-field-sales.test.js tests/integration/npp-stock-transfers.test.js tests/integration/npp-hold-expiry.test.js tests/integration/npp-prepaid.test.js tests/integration/npp-credit.test.js tests/integration/npp-price-review.test.js tests/integration/npp-catalog-import.test.js tests/unit/phone.test.js tests/unit/request-status.test.js",
     "start:client": "npm run start -w @quang-son/client",
     "start:admin": "npm run start -w @quang-son/admin",
     "dev:client": "npm run dev -w @quang-son/client",

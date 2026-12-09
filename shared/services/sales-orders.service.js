@@ -16,6 +16,7 @@ import { normalizePhone } from '../utils/phone.js';
 import { activeStatuses } from '../utils/request-status.js';
 import { assignedCustomerScope } from '../utils/request-scope.js';
 import { skuLookupInput,skuLookupLimit,skuLookupWhere } from '../utils/sku-lookup.js';
+import { saleCustomerBranches } from './sale-routes.service.js';
 
 export const orderPayments={COD:'Thu hộ khi giao',PREPAID:'Trả trước',CREDIT:'Công nợ'};
 export const orderStatuses={DRAFT:'Nháp',SUBMITTED:'Chờ duyệt',APPROVED:'Đã duyệt',RETURNED:'Trả sửa',
@@ -240,19 +241,25 @@ async function orderChoices(db,grants,customerId) {
   return {teams,warehouses,points,today:todayInVietnam()};
 }
 
-async function buyerForDirectOrder(db,actor,id) {
+async function buyerForDirectOrder(db,actor,id,branchId) {
   const scope=actor.roleCode==='ADMIN'?{}:assignedCustomerScope(actor.id);
+  const fields={...buyerFields,priceGroup:true};
   const customer=await db.customer.findFirst({where:{id,...scope},
-    select:{...buyerFields,priceGroup:true}});
-  if (!customer) throw missing();
-  return customer;
+    select:fields});
+  if (customer) return customer;
+  const routeBranches=await saleCustomerBranches(db,actor,id);
+  if (!routeBranches.length||(branchId&&!routeBranches.includes(branchId))) throw missing();
+  const routeCustomer=await db.customer.findUnique({where:{id},select:fields});
+  if (!routeCustomer) throw missing();
+  return {...routeCustomer,routeBranches};
 }
 
 export async function directOrderForm(db,actor,rawCustomer) {
   const id=parse(uuid,rawCustomer);
   const grants=await orderGrants(db,actor,['SALES']);
   const customer=await buyerForDirectOrder(db,actor,id);
-  const [choices,categories]=await Promise.all([orderChoices(db,grants,id),db.category.findMany({where:{kind:'PRODUCT'},
+  const scoped=customer.routeBranches?grants.filter(grant=>customer.routeBranches.includes(grant.branchId)):grants;
+  const [choices,categories]=await Promise.all([orderChoices(db,scoped,id),db.category.findMany({where:{kind:'PRODUCT'},
     select:{id:true,name:true},orderBy:[{sortOrder:'asc'},{name:'asc'}]})]);
   return {customer,categories,...choices};
 }
@@ -262,7 +269,9 @@ export async function directSkuOptions(db,actor,rawCustomer,query) {
   const {offset,warehouseId,...filter}=parse(z.object({...skuLookupInput,warehouseId:uuid.optional()}),query);
   const grants=await orderGrants(db,actor,['SALES']);
   const customer=await buyerForDirectOrder(db,actor,id);
+  if (customer.routeBranches&&!warehouseId) throw new HttpError(400,'Chọn kho của tuyến để tìm mặt hàng.');
   if (warehouseId&&!await db.warehouse.count({where:{id:warehouseId,branchId:{in:grants.map(grant=>grant.branchId)}}})) throw forbidden();
+  if (warehouseId&&customer.routeBranches&&!await db.warehouse.count({where:{id:warehouseId,branchId:{in:customer.routeBranches}}})) throw forbidden();
   const balanceScope={warehouseId};
   const items=await db.inventorySku.findMany({where:{active:true,...skuLookupWhere(filter),
     ...(warehouseId?{stockBalances:{some:balanceScope}}:{})},
@@ -319,7 +328,7 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
   try {
     return await db.$transaction(async tx=>{
       const [customer,warehouse,skus]=await Promise.all([
-        buyerForDirectOrder(tx,actor,id),tx.warehouse.findFirst({where:{id:data.warehouseId,branchId:grant.branchId}}),
+        buyerForDirectOrder(tx,actor,id,grant.branchId),tx.warehouse.findFirst({where:{id:data.warehouseId,branchId:grant.branchId}}),
         tx.inventorySku.findMany({where:{id:{in:entries.map(entry=>entry.skuId)},active:true},
           include:{units:true,content:{select:minimumFields},stockBalances:{where:{warehouseId:data.warehouseId},select:{skuId:true}}}})
       ]);

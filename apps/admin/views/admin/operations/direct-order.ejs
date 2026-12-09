@@ -34,7 +34,8 @@
     <section class="panel stack sales-summary" aria-labelledby="sales-info-title">
       <div class="section-head"><h2 id="sales-info-title">Thông tin đơn</h2><span class="sales-status">Nháp</span></div>
       <div class="sales-customer">
-        <div><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>
+        <div><% if (customer.routeBranches) { %><strong><%= customer.name %></strong>
+          <% } else { %><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a><% } %>
           <small class="muted"><%= priceGroups[customer.priceGroup] %></small></div>
         <a class="button secondary" href="/quan-tri/van-hanh/don-ban/truc-tiep">Đổi khách</a>
       </div>

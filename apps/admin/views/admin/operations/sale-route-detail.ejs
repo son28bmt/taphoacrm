@@ -1,0 +1,38 @@
+<%- include('../../partials/admin-header') %>
+<% const {row,customers,visits,canVisit,canAssign}=data; %>
+<p><a class="inline-link" href="<%= tourRoot %>">Danh sách tuyến</a></p>
+<section class="panel stack">
+  <div class="section-head"><h2><%= row.route.name %></h2><span><%= row.sale.name %></span></div>
+  <p class="muted"><%= row.route.zone.branch.name %> · <%= row.route.zone.name %></p>
+  <% if (canAssign&&row.active) { %><form action="<%= tourRoot %>" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <input type="hidden" name="saleId" value="<%= row.saleId %>"><input type="hidden" name="routeId" value="<%= row.routeId %>">
+    <input type="hidden" name="enabled" value="0"><button type="submit" class="secondary">Dừng giao tuyến</button>
+  </form><% } %>
+  <form method="get" class="filter">
+    <label>Tên cửa hàng hoặc điện thoại <input name="q" value="<%= data.q %>" maxlength="80"></label><button type="submit">Tìm</button>
+  </form>
+  <% if (!customers.length) { %><p class="muted">Chưa có cửa hàng phù hợp trong khu vực của tuyến.</p><% } %>
+  <% for (const customer of customers) { %><details class="task-panel"><summary><%= customer.name %> · <%= customer.phone %></summary>
+    <% for (const point of customer.deliveryPoints) { %><p><%= point.name %> · <%= point.address %></p><% } %>
+    <% if (canVisit) { %>
+      <div class="actions"><a class="inline-link" href="/quan-tri/van-hanh/don-ban/truc-tiep/<%= customer.id %>">Lập đơn từ kho công ty</a>
+        <a class="inline-link" href="/quan-tri/van-hanh/sale/giao-hang?status=ACTIVE">Bán từ hàng đã bàn giao</a></div>
+      <form method="post" class="filter" action="<%= tourRoot %>/<%= row.id %>/ghe-khach">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="customerId" value="<%= customer.id %>">
+        <label>Kết quả <select name="outcome">
+          <% for (const [id,label] of Object.entries(visitOutcomes)) { %><option value="<%= id %>"><%= label %></option><% } %>
+        </select></label>
+        <label>Ghi chú <input name="note" maxlength="500"></label><button class="secondary" type="submit">Lưu lượt ghé</button>
+      </form>
+    <% } %>
+  </details><% } %>
+</section>
+<section class="panel stack" id="luot-ghe">
+  <h2>Lượt ghé gần đây</h2>
+  <% if (!visits.length) { %><p class="muted">Chưa có lượt ghé.</p><% } %>
+  <% for (const visit of visits) { %>
+    <p><strong><%= visit.customerName %></strong> · <%= visitOutcomes[visit.outcome] %> · <%= formatDate(visit.createdAt) %><% if (visit.note) { %><br><%= visit.note %><% } %></p>
+  <% } %>
+</section>
+</main></div></div></body></html>

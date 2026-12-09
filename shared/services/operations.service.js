@@ -9,7 +9,7 @@ import { optionalText,parse,text,uuid } from '../utils/validation.js';
 import { pagination } from '../utils/pagination.js';
 
 export const operationsRoles={SALES:'Sale',MANAGER:'Quản lý',ACCOUNTANT:'Kế toán',WAREHOUSE:'Thủ kho',DISPATCHER:'Điều phối',
-  DRIVER:'Tài xế',PRICE_APPROVER:'Duyệt giá ngoại lệ'};
+  DRIVER:'Tài xế',PRICE_APPROVER:'Duyệt giá ngoại lệ',FIELD_SALES:'Sale đi thị trường'};
 const unit=z.enum(Object.keys(orderUnits));
 const branchInput=z.object({code:code(30),name:text(120,2)});
 const facilityInput=branchInput.extend({branchId:uuid});

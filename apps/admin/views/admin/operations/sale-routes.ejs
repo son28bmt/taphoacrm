@@ -1,0 +1,33 @@
+<%- include('../../partials/admin-header') %>
+<% if (data.canAssign) { %>
+<details class="panel task-panel">
+  <summary>Phân công tuyến</summary>
+  <% if (data.routes.length&&data.staff.length) { %>
+  <form class="panel filter" action="<%= tourRoot %>" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <label>Tuyến <select name="routeId" required>
+      <% for (const route of data.routes) { %><option value="<%= route.id %>"><%= route.zone.branch.name %> · <%= route.name %></option><% } %>
+    </select></label>
+    <label>Sale <select name="saleId" required>
+      <% for (const entry of data.staff) { %><option value="<%= entry.user.id %>"><%= entry.user.name %></option><% } %>
+    </select></label>
+    <button type="submit">Giao tuyến</button>
+  </form>
+  <% } else { %><p class="muted">Cần có tuyến theo khu vực và Sale được cấp quyền đi thị trường.</p><% } %>
+  <% if (actor.roleCode==='ADMIN') { %><div class="actions">
+    <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap?tab=quyen">Cấp quyền kiêm nhiệm</a>
+    <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap?tab=giao-hang">Thiết lập tuyến và khu vực</a>
+  </div><% } %>
+</details>
+<% } %>
+<section class="panel stack">
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Tuyến</th><th>Chi nhánh / Khu vực</th><th>Sale</th><th>Lượt ghé</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td><a class="inline-link" href="<%= tourRoot %>/<%= row.id %>"><%= row.route.name %></a></td>
+      <td><%= row.route.zone.branch.name %> · <%= row.route.zone.name %></td><td><%= row.sale.name %></td>
+      <td><%= row._count.visits %></td><td><%= row.active?'Đang giao tuyến':'Đã dừng' %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có tuyến được giao.</p><% } %>
+</section>
+</main></div></div></body></html>
