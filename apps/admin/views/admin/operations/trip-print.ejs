@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %> · <%= data.trip.routeName %></title>
+  <link rel="stylesheet" href="/public/css/trip-print.css">
+  <script defer src="/public/js/trip-print.js"></script>
+</head>
+<body>
+  <% const {trip,back}=data; %>
+  <nav class="toolbar" aria-label="Thao tác bản in">
+    <a href="<%= back %>">Quay lại</a>
+    <button type="button" data-print-trip>In hoặc lưu PDF</button>
+  </nav>
+  <main class="sheet">
+    <header class="sheet-header">
+      <h1><%= pageTitle %></h1>
+      <p class="route"><%= trip.routeName %></p>
+      <dl class="trip-facts">
+        <div><dt>Kho xuất</dt><dd><%= trip.warehouse.branch.name %> · <%= trip.warehouse.name %></dd></div>
+        <div><dt>Ngày và ca</dt><dd><%= trip.day.toISOString().slice(0,10).split('-').reverse().join('/') %> · <%= tripShifts[trip.shift] %></dd></div>
+        <div><dt>Xe</dt><dd><%= trip.vehicle.plate %> · <%= trip.vehicle.name %></dd></div>
+        <div><dt>Tài xế</dt><dd><%= trip.driver.name %></dd></div>
+        <div><dt>Trạng thái</dt><dd><%= tripStatuses[trip.status] %></dd></div>
+        <div><dt>Lập lúc</dt><dd><%= formatDate(new Date()) %></dd></div>
+      </dl>
+      <p class="reference">Mã chuyến <%= trip.id %> · Phiên bản <%= trip.revision %></p>
+      <% if (trip.status==='DRAFT') { %><p class="status-note">Chuyến nháp. Số lượng và phân công có thể thay đổi.</p><% } %>
+      <% if (trip.status==='READY') { %><p class="status-note">Chuyến đã chốt, đang chờ bàn giao.</p><% } %>
+    </header>
+    <% if (kind==='cargo') { %>
+      <% if (data.cargo.length) { %>
+        <table aria-label="Hàng xếp chuyến theo SKU">
+          <thead><tr><th scope="col">SKU</th><th scope="col">Mặt hàng</th><th scope="col">Đơn vị</th>
+            <th scope="col" class="amount">Dự kiến</th><th scope="col" class="amount">Đã lên xe</th><th scope="col" class="amount">Chưa lên xe</th></tr></thead>
+          <tbody><% for (const row of data.cargo) { %>
+            <tr><th scope="row"><%= row.skuCode %></th><td><%= row.title %></td><td><%= orderUnits[row.baseUnit] %></td>
+              <td class="amount"><%= row.quantity %></td><td class="amount"><%= row.issued %></td>
+              <td class="amount"><%= row.quantity.minus(row.issued) %></td></tr>
+          <% } %></tbody>
+        </table>
+        <div class="signatures"><p>Người bàn giao</p><p>Tài xế nhận hàng</p></div>
+      <% } else { %><p>Chưa có hàng xếp chuyến.</p><% } %>
+    <% } else { %>
+      <p><strong><%= trip.stops.length %> điểm giao</strong></p>
+      <% for (const stop of trip.stops) { const destination=stop.order.destination; %>
+        <section class="stop">
+          <header class="stop-heading">
+            <h2><%= stop.position %>. <%= destination.name %></h2>
+            <address><%= destination.address %></address>
+            <p><%= destination.contactName %> · <%= destination.phone %><%= destination.window?' · '+destination.window:'' %></p>
+            <p><%= orderPayments[stop.order.payment] %><%= stop.result?' · '+deliveryOutcomes[stop.result.outcome]:'' %></p>
+            <% if (stop.retryOf) { %><p>Giao lại từ <%= stop.retryOf.stop.trip.routeName %></p><% } %>
+          </header>
+          <table aria-label="Mặt hàng tại điểm <%= stop.position %>">
+            <thead><tr><th scope="col">SKU</th><th scope="col">Mặt hàng</th><th scope="col">Đơn vị</th>
+              <th scope="col" class="amount">Dự kiến</th><th scope="col" class="amount">Đã lên xe</th>
+              <% if (stop.result) { %><th scope="col" class="amount">Đã giao</th><% } %></tr></thead>
+            <tbody><% for (const line of stop.lines) { const result=stop.result?.lines.find(item=>item.orderLineId===line.orderLineId); %>
+              <tr><th scope="row"><%= line.orderLine.skuCode %></th><td><%= line.orderLine.title %></td>
+                <td><%= orderUnits[line.orderLine.baseUnit] %></td><td class="amount"><%= line.quantity %></td>
+                <td class="amount"><%= line.issued %></td><% if (stop.result) { %><td class="amount"><%= result?.delivered ?? '—' %></td><% } %></tr>
+            <% } %></tbody>
+          </table>
+        </section>
+      <% } %>
+      <% if (!trip.stops.length) { %><p>Chưa có điểm giao.</p><% } %>
+    <% } %>
+  </main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<% const url=detailPath('PRODUCT',item.slug);
+   const unit=orderUnits[item.orderUnit];
+   const description=item.specs || item.summary;
+   const price=site.showPrices && item.priceText?displayPrice(item.priceText):null; %>
+<article class="card product-card">
+  <a class="product-photo" href="<%= url %>" aria-hidden="true" tabindex="-1" data-media-frame>
+    <% if (item.imageSrc) { %><img src="<%= item.imageSrc %>" alt="" loading="lazy" referrerpolicy="no-referrer" data-site-image><% } %>
+    <span class="media-placeholder" data-image-fallback <%= item.imageSrc?'hidden':'' %>>Chưa có ảnh</span>
+  </a>
+  <div class="card-body">
+    <<%= heading %> class="product-name"><a href="<%= url %>" title="<%= item.title %>"><%= item.title %></a></<%= heading %>>
+    <% if (item.code || unit) { %><p class="product-meta">
+      <% if (item.code) { %><span>SKU <%= item.code %></span><% } %>
+      <% if (unit) { %><span>Bán theo <%= unit %></span><% } %>
+    </p><% } %>
+    <% if (description) { %><p class="product-pack" title="<%= description %>"><%= description %></p><% } %>
+    <div class="product-card-actions">
+      <% if (price) { %><p class="product-price"><%= price %></p><% } %>
+      <a class="story-action" href="/lien-he?type=QUOTE&amp;item=<%= item.id %>" aria-label="Báo giá: <%= item.title %>">Báo giá <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</article>

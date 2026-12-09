@@ -1,0 +1,68 @@
+<%- include('../../partials/admin-header') %>
+<p><a class="inline-link" href="/quan-tri/khach-hang">Danh sách khách hàng</a></p>
+<% if (actor.roleCode==='ADMIN'||actor.operationsAccess?.some(entry=>entry.role==='SALES') &&
+  (item.ownerId===actor.id||!item.ownerId&&item.requests.some(request=>request.ownerId===actor.id))) { %>
+  <div><a class="button" href="/quan-tri/van-hanh/don-ban/truc-tiep/<%= item.id %>">Lập đơn trực tiếp</a></div>
+<% } %>
+<% if (actor.roleCode==='ADMIN') { %><p class="actions">
+  <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap?customerId=<%= item.id %>#diem-giao">Điểm giao hàng</a>
+  <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap?customerId=<%= item.id %>#han-muc">Hạn mức công nợ</a>
+</p><% } %>
+<div class="admin-grid">
+  <section class="panel stack">
+    <h2>Hồ sơ khách</h2>
+    <dl class="facts">
+      <dt>Mã khách</dt><dd>KH-<%= item.id %></dd>
+      <dt>Điện thoại</dt><dd><%= item.phone %></dd>
+      <dt>Email</dt><dd><%= item.email || '—' %></dd>
+      <dt>Nhóm giá</dt><dd><%= priceGroups[item.priceGroup] %></dd>
+      <dt>Khu vực</dt><dd><%= item.zone?.name||'—' %></dd>
+      <dt>Người phụ trách</dt><dd><%= item.owner?.name||'Chưa phân công' %></dd>
+      <dt>Nguồn</dt><dd><%= item.source %></dd>
+      <dt>Ngày tạo</dt><dd><%= formatDate(item.createdAt) %></dd>
+    </dl>
+  </section>
+  <% if (actor.roleCode==='ADMIN') { %>
+  <section class="panel stack">
+    <h2>Đối chiếu thông tin</h2>
+    <form method="post" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Họ tên <input name="name" value="<%= item.name %>" maxlength="120" required></label>
+      <label>Email <input name="email" type="email" value="<%= item.email || '' %>" maxlength="254"></label>
+      <label>Nhóm giá <select name="priceGroup">
+        <% for (const [code,label] of Object.entries(priceGroups)) { %><option value="<%= code %>" <%= item.priceGroup===code?'selected':'' %>><%= label %></option><% } %>
+      </select></label>
+      <label>Khu vực <select name="zoneId"><option value="">Chưa phân khu vực</option>
+        <% for (const zone of item.zoneChoices) { %><option value="<%= zone.id %>" <%= item.zoneId===zone.id?'selected':'' %>><%= zone.branch.name %> · <%= zone.name %></option><% } %>
+      </select></label>
+      <label>Người phụ trách <select name="ownerId"><option value="">Chưa phân công</option>
+        <% if (item.ownerId&&!item.saleChoices.some(user=>user.id===item.ownerId)) { %><option value="<%= item.ownerId %>" selected><%= item.owner?.name %> · Đã ngừng hoạt động</option><% } %>
+        <% for (const user of item.saleChoices) { %><option value="<%= user.id %>" <%= item.ownerId===user.id?'selected':'' %>><%= user.name %> · <%= user.email %></option><% } %>
+      </select></label>
+      <% if (item.requests.some(request=>request.conflict)) { %>
+        <label>Yêu cầu đã kiểm tra <select name="reviewId"><option value="">Chưa đánh dấu</option>
+          <% for (const request of item.requests.filter(req=>req.conflict)) { %>
+            <option value="<%= request.id %>"><%= request.contactName %> · <%= formatDate(request.createdAt) %></option>
+          <% } %>
+        </select></label>
+      <% } %>
+      <div><button type="submit">Lưu hồ sơ</button></div>
+    </form>
+  </section>
+  <% } %>
+</div>
+<section class="panel stack">
+  <h2>Lịch sử yêu cầu và chăm sóc</h2>
+  <% if (item.requests.length) { %>
+    <ul class="timeline"><% for (const request of item.requests) { %>
+      <li>
+        <a class="inline-link wrap-anywhere" href="/quan-tri/yeu-cau/<%= request.id %>">YC-<%= request.id %></a>
+        <time><%= formatDate(request.createdAt) %></time>
+        <p><%= requestKinds[request.kind] %> · <%= statuses[request.status] %></p>
+        <% for (const note of request.careNotes) { %><p class="prose"><strong><%= note.actorName %></strong> · <%= formatDate(note.createdAt) %> · <%= note.body %></p><% } %>
+      </li>
+    <% } %></ul>
+  <% } else { %><p class="muted">Chưa có yêu cầu.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

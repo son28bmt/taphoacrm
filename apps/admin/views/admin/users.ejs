@@ -1,0 +1,82 @@
+<%- include('../partials/admin-header') %>
+<% const roleLabels=typeof operationsRoles==='undefined'?null:operationsRoles; %>
+<section class="panel stack">
+  <h2>Tạo tài khoản</h2>
+  <form method="post" class="stack" <%= roleLabels?'data-account-form':'' %>>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="form-grid">
+      <label>Họ và tên <input name="name" required maxlength="120"></label>
+      <label>Email <input type="email" name="email" required maxlength="254"></label>
+      <label>Loại tài khoản <select name="roleCode"><option value="SALE">Nhân viên</option><option value="ADMIN">Quản trị viên</option></select></label>
+      <label>Mật khẩu (ít nhất 12 ký tự) <input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    </div>
+    <% if (roleLabels) { %>
+      <div class="form-grid">
+        <label>Quyền vận hành ban đầu
+          <select name="operationsRole">
+            <option value="">Cấp sau</option>
+            <% for (const [value,label] of Object.entries(roleLabels)) { %><option value="<%= value %>"><%= label %></option><% } %>
+          </select>
+        </label>
+        <label data-account-scope="branch">Chi nhánh
+          <select name="branchId"><option value="">Chọn chi nhánh</option>
+            <% for (const branch of branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %>
+          </select>
+        </label>
+        <label data-account-scope="team">Đội Sale
+          <select name="teamId"><option value="">Chọn đội</option>
+            <% for (const branch of branches) { for (const team of branch.teams) { %>
+              <option value="<%= team.id %>" data-branch="<%= branch.id %>"><%= branch.name %> · <%= team.name %></option>
+            <% }} %>
+          </select>
+        </label>
+        <label data-account-scope="warehouse">Kho
+          <select name="warehouseId"><option value="">Chọn kho</option>
+            <% for (const branch of branches) { for (const warehouse of branch.warehouses) { %>
+              <option value="<%= warehouse.id %>" data-branch="<%= branch.id %>"><%= branch.name %> · <%= warehouse.name %></option>
+            <% }} %>
+          </select>
+        </label>
+      </div>
+      <% if (!branches.length) { %><p class="muted">Thêm chi nhánh trước khi cấp quyền vận hành. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a></p><% } %>
+    <% } %>
+    <div><button type="submit">Tạo tài khoản</button></div>
+  </form>
+</section>
+<section class="panel stack">
+  <div class="section-head">
+    <h2>Danh sách tài khoản</h2>
+    <% if (roleLabels && branches.length) { %><a class="inline-link" href="/quan-tri/van-hanh/thiet-lap?tab=quyen#quyen-van-hanh">Cấp hoặc thu hồi quyền tài khoản hiện có</a><% } %>
+  </div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Họ tên</th><th>Email</th><th>Loại tài khoản</th><% if (roleLabels) { %><th>Quyền vận hành</th><% } %><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+    <tbody>
+    <% for (const user of users) { %>
+      <tr><td><%= user.name %></td><td><%= user.email %></td><td><%= user.roleCode==='ADMIN'?'Quản trị viên':'Nhân viên' %></td>
+        <% if (roleLabels) { %><td>
+          <% if (user.roleCode==='ADMIN') { %><strong>Toàn hệ thống</strong>
+          <% } else if (user.operationsAccess.length) { for (const grant of user.operationsAccess) { %>
+            <div><strong><%= roleLabels[grant.role] %></strong> · <%= grant.branch.name %><%= grant.team?' · '+grant.team.name:grant.warehouse?' · '+grant.warehouse.name:'' %></div>
+          <% }} else { %><span class="muted">Chưa cấp</span><% } %>
+        </td><% } %>
+        <td><%= user.active?'Hoạt động':'Đã khóa' %></td>
+        <td>
+        <% if (roleLabels) { %><div class="actions">
+          <a class="inline-link" href="/quan-tri/yeu-cau?owner=<%= user.id %>">Yêu cầu</a>
+          <a class="inline-link" href="/quan-tri/van-hanh/don-ban?ownerId=<%= user.id %>">Đơn bán</a>
+          <a class="inline-link" href="/quan-tri/van-hanh/chuyen?driverId=<%= user.id %>">Chuyến giao</a>
+          <a class="inline-link" href="/quan-tri/van-hanh/doi-soat?accountantId=<%= user.id %>">Đối soát</a>
+        </div><% } %>
+        <% if (user.id!==actor.id) { %>
+          <form method="post" action="/quan-tri/tai-khoan/<%= user.id %>">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>">
+            <button class="secondary" name="active" value="<%= user.active?'0':'1' %>"><%= user.active?'Khóa':'Mở khóa' %></button>
+          </form>
+        <% } %>
+        </td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table></div>
+</section>
+</main></div></div></body></html>

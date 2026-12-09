@@ -1,0 +1,15 @@
+<%- include('../partials/admin-header') %>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Sự kiện</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead>
+      <tbody><% for (const item of items) { %>
+        <tr><td><%= formatDate(item.createdAt) %></td><td><%= item.actor?.name || 'Hệ thống' %></td>
+        <td><%= item.action %></td><td class="wrap-anywhere"><%= item.target %></td>
+        <td class="wrap-anywhere"><%= JSON.stringify(item.detail) %></td></tr>
+      <% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Chưa có sự kiện.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

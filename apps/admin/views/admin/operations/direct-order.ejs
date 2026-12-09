@@ -1,0 +1,61 @@
+﻿<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const {customer,warehouses,teams,points}=data; %>
+<div class="section-head admin-page-head">
+  <h1>Lập đơn bán</h1>
+  <div class="actions"><a class="inline-link" href="/quan-tri/van-hanh/don-ban">Danh sách đơn bán</a></div>
+</div>
+<% if (warehouses.length && teams.length && points.length) { %>
+  <form class="sales-composer" method="post" data-sales-composer data-direct-order data-units="<%= JSON.stringify(orderUnits) %>"
+    data-lookup="/api/v1/customers/<%= customer.id %>/sales-skus">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <input type="hidden" name="creationKey" value="<%= creationKey %>">
+    <input type="hidden" name="lines">
+    <section class="panel stack sales-items" aria-labelledby="sales-items-title">
+      <div class="section-head"><h2 id="sales-items-title">Mặt hàng</h2><span class="muted" data-line-count>0 SKU</span></div>
+      <%- include('sku-picker',{categories:data.categories,shortcut:true}) %>
+      <p class="muted sales-search-status" data-sales-status role="status"></p>
+      <p class="sales-empty muted" data-sales-empty>Chưa có mặt hàng trong đơn.</p>
+      <div data-sales-cart hidden>
+        <div class="sales-line sales-line-heading" aria-hidden="true"><span>Mặt hàng</span><span>Đơn vị</span><span>SL</span><span>Đơn giá (đ)</span><span>CK (%)</span><span class="numeric">Thành tiền</span><span></span></div>
+        <ul class="sales-lines" data-order-lines aria-label="Mặt hàng trong đơn"></ul>
+      </div>
+      <template data-line-template>
+        <li class="sales-line" data-line>
+          <div class="sales-product"><strong data-product-name></strong><small class="muted" data-product-code></small><small class="muted" data-minimum></small></div>
+          <label><span>Đơn vị</span><select data-unit required></select></label>
+          <label><span>Số lượng</span><input data-quantity type="number" min="1" max="1000000" step="1" value="1" required></label>
+          <label><span>Đơn giá (đ)</span><input data-price type="number" min="0" max="100000000" step="1" required></label>
+          <label><span>Chiết khấu (%)</span><input data-discount type="number" min="0" max="100" step="0.01" value="0" required></label>
+          <div class="sales-line-total"><small>Thành tiền</small><strong data-line-total></strong></div>
+          <button class="button secondary sales-remove" type="button" data-remove-line>×</button>
+        </li>
+      </template>
+    </section>
+    <section class="panel stack sales-summary" aria-labelledby="sales-info-title">
+      <div class="section-head"><h2 id="sales-info-title">Thông tin đơn</h2><span class="sales-status">Nháp</span></div>
+      <div class="sales-customer">
+        <div><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>
+          <small class="muted"><%= priceGroups[customer.priceGroup] %></small></div>
+        <a class="button secondary" href="/quan-tri/van-hanh/don-ban/truc-tiep">Đổi khách</a>
+      </div>
+      <%- include('order-delivery-fields') %>
+      <dl class="sales-totals">
+        <div><dt>Tiền hàng</dt><dd data-subtotal>0 đ</dd></div>
+        <div><dt>Chiết khấu</dt><dd data-discount-total>0 đ</dd></div>
+        <div class="sales-grand-total"><dt>Tổng đơn</dt><dd data-order-total>0 đ</dd></div>
+      </dl>
+      <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9" disabled>Lưu đơn nháp <span class="sales-key">F9</span></button>
+    </section>
+  </form>
+  <script type="module" src="/public/js/direct-order.js?v=5"></script>
+<% } else { %>
+  <div class="panel stack">
+    <div class="sales-customer"><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>
+      <a class="button secondary" href="/quan-tri/van-hanh/don-ban/truc-tiep">Đổi khách</a></div>
+    <p class="notice">Cần bổ sung <%= [!teams.length&&'đội Sale',!warehouses.length&&'kho xuất',!points.length&&'điểm giao của khách'].filter(Boolean).join(', ') %> trước khi lập đơn.</p>
+    <% if (actor.roleCode==='ADMIN') { %>
+      <div><a class="button secondary" href="/quan-tri/van-hanh/thiet-lap?customerId=<%= customer.id %><%= !points.length&&teams.length&&warehouses.length?'#diem-giao':'' %>"><%= !points.length&&teams.length&&warehouses.length?'Thiết lập điểm giao':'Mở Thiết lập vận hành' %></a></div>
+    <% } %>
+  </div>
+<% } %>
+</main></div></div></body></html>

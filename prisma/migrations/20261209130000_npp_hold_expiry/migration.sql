@@ -1,0 +1,8 @@
+ALTER TABLE `Warehouse` ADD COLUMN `holdMinutes` INTEGER NULL;
+ALTER TABLE `SalesOrder` ADD COLUMN `holdExpiresAt` DATETIME(3) NULL,
+  ADD INDEX `SalesOrder_holdExpiresAt_idx` (`holdExpiresAt`);
+ALTER TABLE `StockMovement` DROP FOREIGN KEY `StockMovement_actorId_fkey`;
+ALTER TABLE `StockMovement`
+  MODIFY COLUMN `actorId` CHAR(36) NULL,
+  MODIFY COLUMN `type` ENUM('OPENING','RECEIPT','HOLD','RELEASE','EXPIRE','ISSUE','RETURN_SELLABLE','RETURN_QUARANTINE') NOT NULL,
+  ADD CONSTRAINT `StockMovement_actorId_fkey` FOREIGN KEY (`actorId`) REFERENCES `User`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;

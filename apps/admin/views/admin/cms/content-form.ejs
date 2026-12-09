@@ -1,0 +1,85 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const product=item.kind==='PRODUCT'; const isSlide=item.kind==='SLIDE'; %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <div class="actions"><a class="inline-link" href="<%= sectionPath %>">Danh sách <%= section.label.toLowerCase() %></a></div>
+</div>
+<form class="cms-editor" method="post" action="<%= sectionPath+(item.id?'/'+item.id:'') %>">
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <input type="hidden" name="kind" value="<%= item.kind %>">
+  <div class="stack">
+    <section class="panel stack">
+      <h2><%= product?'Thông tin sản phẩm':section.label %></h2>
+      <label><%= section.title %> <input name="title" value="<%= item.title||'' %>" maxlength="180" required></label>
+      <% if (product) { %>
+        <div class="form-grid">
+          <label>SKU <input name="code" value="<%= item.code||'' %>" maxlength="80"></label>
+          <label>Quy cách / thông số <textarea name="specs" rows="1" maxlength="2000"><%= item.specs||'' %></textarea></label>
+          <label>Đơn vị bán <select name="orderUnit">
+            <option value="">Chưa chọn</option>
+            <% for (const [key,label] of Object.entries(orderUnits)) { %><option value="<%= key %>" <%= item.orderUnit===key?'selected':'' %>><%= label %></option><% } %>
+          </select></label>
+          <label>Số lượng tối thiểu <input name="minOrderQty" type="number" min="1" max="2147483647" step="1" inputmode="numeric" value="<%= item.minOrderQty??'' %>"></label>
+          <label class="full">Khu vực giao hàng <textarea name="deliveryArea" rows="2" maxlength="500"><%= item.deliveryArea||'' %></textarea></label>
+        </div>
+      <% } %>
+      <% if (item.kind==='SUPPORT') { %><label>Điện thoại hỗ trợ <input name="phone" type="tel" value="<%= item.phone||'' %>" maxlength="32"></label><% } %>
+      <% if (section.link||['PROJECT','SERVICE','ABOUT'].includes(item.kind)) { %>
+        <label><%= section.link||'Liên kết tham khảo' %> <input name="link" type="url" value="<%= item.link||'' %>" maxlength="650"></label>
+      <% } %>
+      <label><%= section.summary %> <textarea name="summary" rows="2" maxlength="500"><%= item.summary||'' %></textarea></label>
+      <% if (section.body) { %><label><%= section.body %> <textarea name="body" rows="7" maxlength="24000"><%= item.body||'' %></textarea></label>
+      <% } else if (item.body) { %><details><summary>Nội dung bổ sung</summary>
+        <label>Nội dung bổ sung <textarea name="body" rows="4" maxlength="24000"><%= item.body %></textarea></label>
+      </details><% } %>
+    </section>
+    <% if (product) { %><section class="panel stack">
+      <h2>Giá bán</h2>
+      <div class="form-grid">
+        <label>Giá công khai <input name="priceText" value="<%= item.priceText||'' %>" maxlength="100"></label>
+        <% for (const [key,label] of Object.entries(priceGroups)) { %>
+          <label>Giá <%= label.toLowerCase() %> (đ) <input name="price_<%= key %>" type="number" min="0" max="100000000" step="1" value="<%= item.groupPrices?.[key]??'' %>"></label>
+        <% } %>
+      </div>
+    </section><% } %>
+    <details class="panel task-panel">
+      <summary>Tìm kiếm và SEO</summary>
+      <div class="form-grid">
+        <label>Slug (để trống để tự tạo) <input name="slug" value="<%= item.slug||'' %>" maxlength="160"></label>
+        <label>Tiêu đề SEO <input name="metaTitle" value="<%= item.metaTitle||'' %>" maxlength="180"></label>
+        <label>Thẻ từ khóa <input name="tags" value="<%= item.tags||'' %>" maxlength="320"></label>
+        <label class="full">Mô tả SEO <textarea name="metaDesc" rows="2" maxlength="320"><%= item.metaDesc||'' %></textarea></label>
+      </div>
+    </details>
+  </div>
+  <aside class="stack">
+    <section class="panel stack">
+      <h2>Xuất bản</h2>
+      <label>Trạng thái <select name="status">
+        <% for (const [key,label] of Object.entries(publications)) { %><option value="<%= key %>" <%= (item.status||'DRAFT')===key?'selected':'' %>><%= label %></option><% } %>
+      </select></label>
+      <label>Thứ tự <input name="sortOrder" type="number" min="-99999" max="99999" value="<%= item.sortOrder||0 %>" required></label>
+      <% if (product||item.kind==='PROJECT') { %><label>Danh mục <select name="categoryId">
+        <option value="">Không gán</option>
+        <% for (const cat of categories) { %><option value="<%= cat.id %>" <%= cat.id===item.categoryId?'selected':'' %>><%= cat.name %></option><% } %>
+      </select></label><% } %>
+      <div><button type="submit">Lưu <%= section.label.toLowerCase() %></button></div>
+    </section>
+    <section class="panel stack">
+      <div class="section-head"><h2>Hình ảnh</h2><a class="inline-link" href="/quan-tri/thu-vien">Thư viện ảnh</a></div>
+      <% const coverLabel=isSlide?'Ảnh nền banner':item.kind==='PARTNER'?'Logo đối tác':item.kind==='SUPPORT'?'Ảnh nhân sự':'Ảnh đại diện'; %>
+      <%- include('image-field',{field:'coverId',label:coverLabel,selected:[item.coverId],multiple:false,emptyLabel:'Không chọn ảnh'}) %>
+      <% if (section.body||item.gallery?.length) { %><details><summary>Ảnh bổ sung</summary>
+        <%- include('image-field',{field:'gallery',label:'Chọn tối đa 12 ảnh',selected:(item.gallery??[]).map(photo=>photo.id),multiple:true}) %>
+      </details><% } %>
+    </section>
+  </aside>
+</form>
+<% if (item.id) { %>
+  <form method="post" action="/quan-tri/noi-dung/<%= item.id %>/xoa" data-confirm="Xóa nội dung này?">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <button class="danger" type="submit">Xóa <%= section.label.toLowerCase() %></button>
+  </form>
+<% } %>
+<script defer src="/public/js/cms-images.js"></script>
+</main></div></div></body></html>

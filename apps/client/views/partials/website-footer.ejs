@@ -1,0 +1,47 @@
+<footer class="site-footer">
+  <% const shortcuts=['ABOUT','PRODUCT','NEWS','PARTNER'].filter(kind=>site.menu.includes(kind));
+     const socials=[['zalo','Zalo'],['facebook','Facebook'],['video','Video']].filter(([key])=>site[key]); %>
+  <div class="wrap">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a class="wordmark" href="/">
+          <% if (site.logoId) { %><img src="/media/<%= site.logoId %>" alt="" width="42" height="42" loading="lazy"><% } else { %><span class="mark" aria-hidden="true">QS</span><% } %>
+          <span><%= site.name %></span>
+        </a>
+        <% if (site.footer) { %><p class="footer-description prose"><%= site.footer %></p><% } %>
+      </div>
+      <% if (shortcuts.length) { %><nav class="footer-group" aria-labelledby="footer-navigation">
+        <h2 id="footer-navigation">Khám phá</h2>
+        <ul class="footer-links">
+          <% for (const kind of shortcuts) { const [path,label]=publicSections[kind]; %><li><a href="/<%= path %>"><%= label %></a></li><% } %>
+        </ul>
+      </nav><% } %>
+      <section class="footer-group" aria-labelledby="footer-contact">
+        <h2 id="footer-contact"><a href="/lien-he">Liên hệ</a></h2>
+        <address class="footer-contact">
+          <% if (site.phone) { %><a class="footer-phone" href="tel:<%= site.phone.replace(/[^+\d]/g,'') %>"><%= site.phone %></a><% } %>
+          <% if (site.contactEmail) { %><a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a><% } %>
+          <% if (site.address) { %><p><%= site.address %></p><% } %>
+        </address>
+        <% if (socials.length) { %><ul class="footer-socials" aria-label="Kênh liên hệ">
+          <% for (const [key,label] of socials) { %><li><a href="<%= site[key] %>" rel="noopener noreferrer" target="_blank"><%= label %></a></li><% } %>
+        </ul><% } %>
+      </section>
+    </div>
+    <div class="footer-bottom">
+      <% if (site.legalName&&site.legalName!==site.name) { %><p><%= site.legalName %></p><% } %>
+      <a href="/bao-mat">Chính sách bảo mật</a>
+    </div>
+  </div>
+</footer>
+<% if (canonical && (site.analyticsId || site.pixelId)) { %>
+  <section class="panel tracking" data-tracking data-analytics="<%= site.analyticsId || '' %>" data-pixel="<%= site.pixelId || '' %>" hidden aria-label="Cookie phân tích">
+    <p>Cho phép dùng cookie phân tích để đo lượt truy cập?</p>
+    <div class="actions">
+      <button type="button" data-tracking-choice="yes">Đồng ý</button>
+      <button type="button" class="secondary" data-tracking-choice="no">Từ chối</button>
+    </div>
+  </section>
+<% } %>
+</body>
+</html>

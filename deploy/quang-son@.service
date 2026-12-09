@@ -1,0 +1,20 @@
+[Unit]
+Description=Quang Son CRM (%i)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quangson
+Group=quangson
+WorkingDirectory=/opt/quang-son-crm
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/quang-son-crm/apps/%i/server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

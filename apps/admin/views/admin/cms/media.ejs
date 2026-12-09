@@ -1,0 +1,30 @@
+<%- include('../../partials/admin-header') %>
+<div class="actions"><a class="button secondary" href="/quan-tri/thu-vien/luu-tru">Cấu hình kho ảnh</a></div>
+<section class="panel stack">
+  <h2>Tải ảnh lên</h2>
+  <form method="post" enctype="multipart/form-data" class="filter">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <label>Ảnh JPG, PNG hoặc WebP (tối đa 2 MB)
+      <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+    </label>
+    <button type="submit">Tải ảnh</button>
+  </form>
+</section>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="media-grid">
+    <% for (const item of items) { %>
+      <article class="media-card stack">
+        <img src="/media/<%= item.id %>" alt="<%= item.name %>" loading="lazy">
+        <strong class="wrap-anywhere"><%= item.name %></strong>
+        <p class="muted"><%= formatDate(item.createdAt) %></p>
+        <form method="post" action="/quan-tri/thu-vien/<%= item.id %>/xoa" data-confirm="Xóa ảnh này?">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="danger" type="submit">Xóa</button>
+        </form>
+      </article>
+    <% } %>
+    </div>
+  <% } else { %><p class="muted">Chưa có ảnh.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

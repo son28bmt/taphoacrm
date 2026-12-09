@@ -1,0 +1,31 @@
+<div class="actions">
+  <button type="button" class="secondary" data-sku-open aria-haspopup="dialog" aria-controls="sku-picker" <%- shortcut?'aria-keyshortcuts="F2"':'' %>>＋ Chọn sản phẩm<% if (shortcut) { %> <span class="sales-key">F2</span><% } %></button>
+</div>
+<dialog class="sku-picker" id="sku-picker" data-sku-picker aria-labelledby="sku-picker-title">
+  <header class="section-head sku-picker-bar">
+    <h2 id="sku-picker-title">Chọn sản phẩm</h2>
+    <button type="button" class="secondary" data-sku-close aria-label="Đóng danh sách sản phẩm">Đóng</button>
+  </header>
+  <div class="form-grid sku-picker-bar">
+    <label>Tìm tên, SKU hoặc mã vạch<input type="search" maxlength="80" autocomplete="off" data-sku-search autofocus></label>
+    <label>Danh mục sản phẩm<select data-sku-category>
+      <option value="">Tất cả danh mục</option>
+      <% for (const category of categories) { %><option value="<%= category.id %>"><%= category.name %></option><% } %>
+    </select></label>
+  </div>
+  <div class="sku-picker-scroll">
+    <p class="muted" data-sku-status role="status"></p>
+    <ul class="sku-picker-list" data-sku-results aria-label="Sản phẩm có thể chọn"></ul>
+  </div>
+  <footer class="sku-picker-bar sku-picker-footer">
+    <div class="actions" data-sku-pages hidden>
+      <button type="button" class="secondary" data-sku-prev aria-label="Trang sản phẩm trước">‹ Trước</button>
+      <span class="muted" data-sku-page></span>
+      <button type="button" class="secondary" data-sku-next aria-label="Trang sản phẩm sau">Sau ›</button>
+    </div>
+    <div class="actions sku-picker-confirm">
+      <span class="muted" data-sku-count role="status">Đã chọn 0</span>
+      <button type="button" data-sku-add disabled>Thêm đã chọn</button>
+    </div>
+  </footer>
+</dialog>

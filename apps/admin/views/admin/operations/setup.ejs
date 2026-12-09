@@ -1,0 +1,17 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const setup='/quan-tri/van-hanh/thiet-lap';
+   const sections={'chi-nhanh':'setup-facilities',quyen:'setup-access',sku:'setup-sku','giao-hang':'setup-delivery','khach-hang':'setup-customer'}; %>
+<div class="section-head admin-page-head">
+  <h1>Thiết lập vận hành</h1>
+  <% if (data.customer) { %><div class="actions"><a class="inline-link" href="/quan-tri/khach-hang/<%= data.customer.id %>"><%= data.customer.name %></a></div><% } %>
+</div>
+<nav class="actions setup-tabs" aria-label="Nhóm thiết lập" data-setup-tabs data-active="<%= data.tab %>">
+  <% for (const [key,label] of Object.entries(setupTabs)) {
+    const query=new URLSearchParams({tab:key});
+    if (data.customer) query.set('customerId',data.customer.id); %>
+    <a class="button <%= key===data.tab?'':'secondary' %>" href="<%= setup %>?<%= query %>" <% if (key===data.tab) { %>aria-current="page"<% } %>><%= label %></a>
+  <% } %>
+</nav>
+<%- include(sections[data.tab],{setup}) %>
+<script defer src="/public/js/operations-setup.js"></script>
+</main></div></div></body></html>

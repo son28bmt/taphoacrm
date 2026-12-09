@@ -1,0 +1,24 @@
+<%- include('/partials/head') %>
+<body class="website">
+<a class="skip" href="#main">Đến nội dung</a>
+<div class="utility">
+  <div class="wrap utility-inner">
+    <span><%= site.tagline || 'Tư vấn và báo giá sỉ' %></span>
+  </div>
+</div>
+<header class="mast">
+  <div class="wrap mast-inner">
+    <a class="wordmark" href="/">
+      <% if (site.logoId) { %><img src="/media/<%= site.logoId %>" width="42" height="42" alt=""><% } else { %><span class="mark" aria-hidden="true">QS</span><% } %>
+      <span><%= site.name %></span>
+    </a>
+    <button type="button" class="menu-toggle button secondary" data-menu aria-expanded="false" aria-controls="main-menu">Menu</button>
+    <nav class="main-menu" id="main-menu" aria-label="Điều hướng chính">
+      <% for (const kind of site.menu) { const entry=publicSections[kind]; if (entry) { %>
+        <a href="/<%= entry[0] %>"><%= entry[1] %></a>
+      <% }} %>
+      <a href="/lien-he">Liên hệ</a>
+    </nav>
+    <a class="button mast-cta" href="/lien-he?type=QUOTE">Báo giá sỉ</a>
+  </div>
+</header>

@@ -1,0 +1,57 @@
+<% const canChooseQuoteProducts=(!form.interest||form.interest.kind==='PRODUCT')&&form.kind!=='CAREER'; %>
+<form class="panel inquiry stack<%= form.kind==='QUOTE'?' inquiry-quote':'' %>" method="post" action="/gui-yeu-cau">
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <input type="hidden" name="submissionKey" value="<%= form.submissionKey %>">
+  <input type="hidden" name="source" value="<%= form.source %>">
+  <input type="hidden" name="interestId" value="<%= form.interest?.id || '' %>">
+  <input type="hidden" name="policy" value="<%= form.policy %>">
+  <% if (form.kind==='CAREER' || form.kind==='QUOTE' || form.interest) { %>
+    <input type="hidden" name="kind" value="<%= form.kind %>">
+    <% if (form.interest) { %>
+      <p data-quote-original><strong><%= requestKinds[form.kind] %> · <%= form.interest.title %></strong>
+        <% if (form.interest.kind==='PRODUCT' && form.interest.code) { %><span class="muted"> · <%= form.interest.code %></span><% } %>
+      </p>
+    <% } %>
+  <% } else { %>
+    <label>Loại yêu cầu
+      <select name="kind">
+        <% for (const kind of ['CONTACT','CONSULT','QUOTE']) { %><option value="<%= kind %>" <%= form.kind===kind?'selected':'' %>><%= requestKinds[kind] %></option><% } %>
+      </select>
+    </label>
+  <% } %>
+  <% if (canChooseQuoteProducts) { %>
+    <% const initial=form.reorder?.items ?? (form.interest?.code?[form.interest]:[]); %>
+    <section class="stack quote-picker" data-quote-picker data-products="<%= JSON.stringify(initial) %>"
+      data-order-units="<%= JSON.stringify(orderUnits) %>" hidden aria-label="Danh sách báo giá">
+      <div class="quote-heading">
+        <h2>Mặt hàng cần báo giá</h2>
+        <div class="actions">
+          <span class="muted" data-quote-count></span>
+          <button class="secondary" type="button" data-quote-open aria-haspopup="dialog" aria-controls="quote-product-dialog">＋ Chọn sản phẩm</button>
+        </div>
+      </div>
+      <% if (form.reorder?.unavailable) { %><p class="notice">Một số mặt hàng cũ không còn khả dụng và đã được bỏ khỏi danh sách.</p><% } %>
+      <% if (form.reorder?.items.length) { %><p class="notice">Vui lòng xem quy cách và số lượng hiện tại. Giá cuối cùng sẽ được xác nhận trong báo giá mới.</p><% } %>
+      <input type="hidden" name="quoteItems" disabled>
+      <div class="stack" data-quote-lines></div>
+      <p class="muted" data-quote-empty>Chưa có mặt hàng nào.</p>
+      <p class="muted quote-catalog-message" data-quote-status role="status"></p>
+    </section>
+  <% } %>
+  <% if (form.kind==='QUOTE') { %><h2 class="inquiry-contact-heading">Thông tin người gửi</h2><% } %>
+  <div class="form-grid">
+    <label>Họ và tên <input name="name" autocomplete="name" maxlength="120" minlength="2" required></label>
+    <label>Điện thoại <input name="phone" type="tel" autocomplete="tel" maxlength="24" required></label>
+  </div>
+  <label>Email (tùy chọn) <input name="email" type="email" autocomplete="email" maxlength="254"></label>
+  <% const messageLabel=form.kind==='CAREER'?'Thông tin ứng tuyển':form.kind==='QUOTE'?'Mặt hàng, số lượng và nơi nhận':'Nội dung yêu cầu'; %>
+  <label><span data-quote-message-label><%= messageLabel %></span>
+    <textarea name="message" rows="<%= form.kind==='QUOTE'?3:5 %>" maxlength="3000" minlength="5" required></textarea>
+  </label>
+  <div class="honeypot" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+  <label class="check"><input name="consent" value="1" type="checkbox" required>
+    <span>Tôi đồng ý xử lý thông tin theo <a href="/bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span>
+  </label>
+  <div><button type="submit"><%= form.kind==='CAREER'?'Gửi ứng tuyển':form.kind==='QUOTE'?'Gửi yêu cầu báo giá':'Gửi yêu cầu' %></button></div>
+</form>
+<% if (canChooseQuoteProducts) { %><%- include('quote-product-dialog',{categories:form.categories??[]}) %><% } %>

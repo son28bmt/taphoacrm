@@ -1,0 +1,48 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <span class="muted"><%= items.length %> yêu cầu trên trang</span>
+  <% if (actor.roleCode==='ADMIN') { %><div class="actions"><a class="button secondary" href="<%= exportUrl %>">Xuất Excel</a></div><% } %>
+</div>
+<form class="panel filter" method="get">
+  <label>Tên, mã yêu cầu, số điện thoại hoặc nội dung quan tâm
+    <input name="q" value="<%= filter.q || '' %>" maxlength="120">
+  </label>
+  <label>Trạng thái <select name="status"><option value="">Tất cả</option>
+    <% for (const [key,label] of Object.entries(statuses)) { %><option value="<%= key %>" <%= filter.status===key?'selected':'' %>><%= label %></option><% } %>
+  </select></label>
+  <% if (actor.roleCode==='ADMIN') { %>
+    <label>Phụ trách <select name="owner"><option value="">Tất cả</option>
+      <option value="unassigned" <%= filter.owner==='unassigned'?'selected':'' %>>Chưa phân công</option>
+      <option value="unassigned-active" <%= filter.owner==='unassigned-active'?'selected':'' %>>Chưa phân công và đang xử lý</option>
+      <% for (const user of owners) { %><option value="<%= user.id %>" <%= filter.owner===user.id?'selected':'' %>><%= user.name %></option><% } %>
+    </select></label>
+  <% } %>
+  <label>Hẹn liên hệ <select name="followUp">
+    <option value="">Tất cả</option><option value="today" <%= filter.followUp==='today'?'selected':'' %>>Hôm nay</option>
+    <option value="overdue" <%= filter.followUp==='overdue'?'selected':'' %>>Quá hạn</option>
+  </select></label>
+  <label>Từ ngày <input name="from" type="date" value="<%= filter.from || '' %>"></label>
+  <label>Đến ngày <input name="to" type="date" value="<%= filter.to || '' %>"></label>
+  <button type="submit">Lọc</button><a class="button secondary" href="/quan-tri/yeu-cau">Xóa bộ lọc</a>
+</form>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Yêu cầu</th><th>Khách hàng</th><th>Loại</th><th>Trạng thái</th><th>Sale phụ trách</th><th>Ngày tạo</th><th>Hẹn liên hệ</th></tr></thead>
+      <tbody><% for (const item of items) { %>
+        <tr>
+          <td><a class="inline-link wrap-anywhere" href="/quan-tri/yeu-cau/<%= item.id %>">YC-<%= item.id %></a>
+            <% if (item.interestName) { %><div class="muted"><%= item.interestName %></div><% } %>
+          </td>
+          <td><a class="inline-link" href="/quan-tri/khach-hang/<%= item.customer.id %>"><%= item.customer.name %></a><div class="muted"><%= item.customer.phone %></div></td>
+          <td><%= requestKinds[item.kind] %></td><td><span class="status status-<%= item.status %>"><%= statuses[item.status] %></span></td>
+          <td><%= item.owner?.name || 'Chưa phân công' %></td><td><%= formatDate(item.createdAt) %></td>
+          <td><%= item.followUpOn ? item.followUpOn.toISOString().slice(0,10).split('-').reverse().join('/') : '—' %></td>
+        </tr>
+      <% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Không có yêu cầu phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

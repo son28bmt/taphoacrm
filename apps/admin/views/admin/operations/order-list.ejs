@@ -1,0 +1,53 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const submittedQuery=new URLSearchParams({status:'SUBMITTED'});
+   for (const key of ['branchId','ownerId']) if (typeof query[key]==='string'&&query[key]) submittedQuery.set(key,query[key]); %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <span class="muted"><%= items.length %> đơn trên trang</span>
+  <div class="actions">
+    <% if (!priceQueue&&(actor.roleCode==='ADMIN'||actor.operationsAccess?.some(entry=>entry.role==='SALES'))) { %>
+      <a class="button" href="<%= root %>/truc-tiep">Lập đơn bán</a>
+    <% } %>
+    <% if (priceQueue) { %>
+      <a class="button secondary" href="<%= root %>"><%= actor.roleCode==='ADMIN'?'Tất cả đơn toàn hệ thống':'Tất cả đơn trong phạm vi' %></a>
+    <% } else { %>
+      <a class="button secondary" href="<%= root %>?priceReview=waiting">Duyệt giá ngoại lệ</a>
+    <% } %>
+  </div>
+</div>
+<% if (priceQueue) { %><p class="muted">Danh sách này hiển thị các đơn đã gửi duyệt và đang cần duyệt giá ngoại lệ theo chính sách chi nhánh.</p><% } %>
+<% if (!priceQueue || actor.roleCode==='ADMIN') { %><form class="panel filter" method="get">
+  <% if (priceQueue) { %><input type="hidden" name="priceReview" value="waiting"><% } %>
+  <% if (actor.roleCode==='ADMIN') { %>
+    <label>Nhân viên lập đơn <select name="ownerId"><option value="">Tất cả nhân viên</option>
+      <% for (const person of staff) { %><option value="<%= person.id %>" <%= query.ownerId===person.id?'selected':'' %>><%= person.name %><%= person.active?'':' (đã khóa)' %></option><% } %>
+    </select></label>
+    <label>Chi nhánh <select name="branchId"><option value="">Tất cả chi nhánh</option>
+      <% for (const branch of branches) { %><option value="<%= branch.id %>" <%= query.branchId===branch.id?'selected':'' %>><%= branch.name %></option><% } %>
+    </select></label>
+  <% } %>
+  <% if (!priceQueue) { %><label>Trạng thái <select name="status"><option value="">Tất cả</option>
+    <% for (const [code,label] of Object.entries(orderStatuses)) { %><option value="<%= code %>" <%= status===code?'selected':'' %>><%= label %></option><% } %>
+  </select></label><% } %>
+  <button type="submit">Lọc</button>
+</form><% } %>
+<section class="panel stack">
+  <% if (items.length) { %><div class="table-scroll"><table class="orders-table">
+    <thead><tr><th>Đơn</th><th>Điểm giao</th><th>Kho xuất</th><% if (actor.roleCode==='ADMIN') { %><th>Người lập</th><% } %><th class="numeric">Giá trị</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const order of items) { %><tr>
+      <td class="document-id"><a class="inline-link" href="<%= root %>/<%= order.id %>">ĐB-<%= order.id %></a></td>
+      <td><%= order.destination.name %></td><td><%= order.branch.name %> · <%= order.warehouse.name %></td>
+      <% if (actor.roleCode==='ADMIN') { %><td><%= order.owner.name %></td><% } %>
+      <td class="numeric"><%= formatVnd(order.total) %></td><td><%= order.submissions.length?'Chờ duyệt giá':orderStatuses[order.status] %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else if (priceQueue) { %>
+    <h2>Chưa có đơn chờ duyệt giá ngoại lệ</h2>
+    <p class="muted">Đơn đã gửi duyệt theo luồng thông thường nằm trong danh sách đơn bán, ở trạng thái Chờ duyệt.</p>
+    <div class="actions">
+      <a class="button" href="<%= root %>?<%= submittedQuery %>">Xem đơn đã gửi duyệt</a>
+      <% if (actor.roleCode==='ADMIN') { %><a class="button secondary" href="/quan-tri/van-hanh/thiet-lap#chinh-sach-gia">Xem ngưỡng chiết khấu</a><% } %>
+    </div>
+  <% } else { %><p class="muted"><%= actor.roleCode==='ADMIN'?'Không có đơn phù hợp trên toàn hệ thống.':'Chưa có đơn bán trong phạm vi của bạn.' %></p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

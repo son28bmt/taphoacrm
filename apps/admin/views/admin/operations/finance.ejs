@@ -1,0 +1,125 @@
+<%- include('../../partials/admin-header') %>
+<% const {mode,filter,summary}=data;
+   const routes={from:filter.from,to:filter.to,branchId:filter.branchId};
+   const query=new URLSearchParams(routes);
+   const currentPath=financeRoot+'/'+mode;
+   const seriesByMode={
+     'doanh-thu':[['revenue','Doanh thu']],
+     'loi-nhuan':[['revenue','Doanh thu'],['cost','Giá vốn đã chốt'],['gross','Lợi nhuận gộp']],
+     'lai-lo':[['gross','Lợi nhuận gộp'],['expenses','Chi phí đã ghi'],['net','Lãi/lỗ']]
+   };
+   const amount=value=>value===null?'Chưa đủ giá vốn':formatVnd(value);
+   const series=seriesByMode[mode].map(([key,label])=>({label,values:data.periods.map(row=>row[key]?.toNumber()??null)}));
+   const breakdown=data.breakdown.filter(row=>row.amount.gt(0));
+   const share=value=>summary.revenue.gt(0)?new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:1})
+     .format(value.div(summary.revenue).toNumber()):'—';
+%>
+<nav class="actions" aria-label="Loại báo cáo tài chính">
+  <% for (const [key,label] of Object.entries(financialReports)) { %>
+    <a class="button <%= key===mode?'':'secondary' %>" href="<%= financeRoot+'/'+key+'?'+query %>" <%= key===mode?'aria-current=page':'' %>><%= label %></a>
+  <% } %>
+  <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="<%= costRoot %>">Giá vốn SKU</a><% } %>
+</nav>
+<form class="panel filter" method="get" action="<%= currentPath %>">
+  <label>Chi nhánh <select name="branchId"><option value="">Tất cả chi nhánh</option>
+    <% for (const branch of data.branches) { %><option value="<%= branch.id %>" <%= filter.branchId===branch.id?'selected':'' %>><%= branch.name %></option><% } %>
+  </select></label>
+  <label>Từ ngày <input type="date" name="from" value="<%= filter.from %>" required></label>
+  <label>Đến ngày <input type="date" name="to" value="<%= filter.to %>" required></label>
+  <button type="submit">Lọc báo cáo</button>
+</form>
+<div class="metric-grid finance-metrics">
+  <% for (const [key,label] of seriesByMode[mode]) { %>
+    <article class="panel metric">
+      <span><%= label %></span>
+      <strong class="<%= summary[key]?.lt(0)?'finance-negative':'' %>"><%= amount(summary[key]) %></strong>
+    </article>
+  <% } %>
+</div>
+<% if (summary.missing && mode!=='doanh-thu') { %>
+  <p class="notice">Có <%= summary.missing %> dòng đã giao thiếu giá vốn, tương ứng <strong><%= formatVnd(summary.missingRevenue) %></strong> doanh thu.
+    Lợi nhuận và lãi/lỗ của kỳ này đang chờ đủ giá vốn.</p>
+<% } %>
+<% if (mode==='doanh-thu') { %><p class="muted">Doanh thu tính theo ngày xác nhận giao hàng, số lượng khách thực nhận và giá sau chiết khấu.</p>
+<% } else if (mode==='loi-nhuan') { %><p class="muted">Lợi nhuận gộp bằng doanh thu sau chiết khấu trừ giá vốn đã chốt.</p>
+<% } else { %><p class="muted">Lãi/lỗ vận hành bằng lợi nhuận gộp trừ chi phí đã ghi trong kỳ.</p><% } %>
+<div class="finance-charts">
+  <section class="panel stack">
+    <h2>Biến động trong kỳ</h2>
+      <canvas class="finance-bar" aria-label="Biểu đồ cột theo kỳ. Số liệu đầy đủ nằm trong bảng bên dưới." role="img" data-finance-chart="bar"
+        data-values="<%= JSON.stringify({labels:data.periods.map(row=>row.label),series}) %>"></canvas>
+      <ul class="finance-legend">
+        <% for (const [i,entry] of series.entries()) { %><li><span class="finance-swatch series-<%= i %>" aria-hidden="true"></span><%= entry.label %></li><% } %>
+      </ul>
+    <% if (!data.lineCount&&!summary.expenses.gt(0)) { %><p class="muted">Kỳ này chưa có doanh thu hoặc chi phí.</p><% } %>
+  </section>
+  <section class="panel stack">
+    <h2>Cơ cấu doanh thu</h2>
+      <canvas class="finance-pie" aria-label="Biểu đồ tròn cơ cấu doanh thu theo hình thức thanh toán" role="img"
+        data-finance-chart="pie" data-unit="đ" data-values="<%= JSON.stringify(breakdown.map(row=>row.amount.toNumber())) %>"></canvas>
+    <% if (breakdown.length) { %>
+      <ul class="finance-legend finance-pie-legend">
+        <% for (const [i,row] of breakdown.entries()) { %><li>
+          <span class="finance-swatch series-<%= i %>" aria-hidden="true"></span><%= row.label %>
+          <strong><%= share(row.amount) %></strong><small><%= formatVnd(row.amount) %></small>
+        </li><% } %>
+      </ul>
+    <% } else { %><p class="muted">Chưa có doanh thu để phân tích cơ cấu.</p><% } %>
+  </section>
+</div>
+<details class="panel task-panel">
+  <summary>Số liệu theo kỳ</summary>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Kỳ</th><% for (const [,label] of seriesByMode[mode]) { %><th class="numeric"><%= label %></th><% } %></tr></thead>
+    <tbody><% for (const row of data.periods) { %><tr>
+      <td><%= row.label %></td><% for (const [key] of seriesByMode[mode]) { %><td class="numeric"><%= amount(row[key]) %></td><% } %>
+    </tr><% } %></tbody>
+  </table></div>
+</details>
+<% if (mode==='lai-lo') { %>
+  <section class="panel stack" id="chi-phi">
+    <h2>Chi phí trong kỳ</h2>
+    <% if (data.branches.length) { %><details class="task-panel">
+      <summary>Ghi chi phí</summary>
+      <form class="stack" method="post" action="<%= financeRoot %>/chi-phi">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <% for (const [key,value] of Object.entries(routes)) { %><input type="hidden" name="filter_<%= key %>" value="<%= value %>"><% } %>
+        <div class="form-grid">
+          <label>Chi nhánh <select name="branchId" required>
+            <% for (const branch of data.branches) { %><option value="<%= branch.id %>" <%= branch.id===filter.branchId?'selected':'' %>><%= branch.name %></option><% } %>
+          </select></label>
+          <label>Ngày chi phí <input name="bookedOn" type="date" max="<%= today %>" value="<%= filter.to<=today?filter.to:today %>" required></label>
+          <label>Loại chi phí <select name="category" required>
+            <% for (const [key,label] of Object.entries(expenseCategories)) { %><option value="<%= key %>"><%= label %></option><% } %>
+          </select></label>
+          <label>Số tiền (đ) <input name="amount" inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" required></label>
+          <label>Mã chứng từ <input name="reference" maxlength="120" required></label>
+          <label>Ghi chú <input name="note" maxlength="300"></label>
+        </div>
+        <div><button type="submit">Lưu chi phí</button></div>
+      </form>
+    </details><% } %>
+    <% if (data.expenses.length) { %><div class="table-scroll"><table>
+      <thead><tr><th>Ngày</th><th>Chứng từ</th><th>Chi nhánh</th><th>Loại chi phí</th><th class="numeric">Số tiền</th><th>Người ghi</th><th>Trạng thái</th></tr></thead>
+      <tbody><% for (const row of data.expenses) { %><tr>
+        <td><%= row.bookedOn.toISOString().slice(0,10).split('-').reverse().join('/') %></td>
+        <td><%= row.reference %><% if (row.note) { %><div class="muted"><%= row.note %></div><% } %></td>
+        <td><%= row.branch.name %></td><td><%= expenseCategories[row.category] %></td>
+        <td class="numeric"><%= formatVnd(row.amount) %></td><td><%= row.actor.name %></td>
+        <td><% if (row.voidedAt) { %>Đã hủy · <%= row.voidReason %><% } else { %>
+          <details><summary>Đã ghi</summary>
+            <form class="stack" method="post" action="<%= financeRoot %>/chi-phi/<%= row.id %>/huy">
+              <input type="hidden" name="_csrf" value="<%= csrf() %>">
+              <% for (const [key,value] of Object.entries(routes)) { %><input type="hidden" name="filter_<%= key %>" value="<%= value %>"><% } %>
+              <label>Lý do hủy <input name="reason" minlength="3" maxlength="300" required></label>
+              <button class="danger">Hủy chứng từ</button>
+            </form>
+          </details>
+        <% } %></td>
+      </tr><% } %></tbody>
+    </table></div><% } else { %><p class="muted">Chưa có chứng từ chi phí trong kỳ.</p><% } %>
+    <%- include('/partials/pagination') %>
+  </section>
+<% } %>
+<script defer src="/public/js/finance-charts.js?v=2"></script>
+</main></div></div></body></html>

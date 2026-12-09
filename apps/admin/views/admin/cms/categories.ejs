@@ -1,0 +1,38 @@
+<%- include('../../partials/admin-header') %>
+<div class="actions">
+  <a class="button secondary" href="/quan-tri/danh-muc/nhap-excel">Nhập Excel</a>
+  <a class="inline-link" href="/quan-tri/danh-muc/nhap-excel/mau">Tải mẫu Excel</a>
+</div>
+<section class="panel stack">
+  <h2><%= edit?'Sửa danh mục':'Tạo danh mục' %></h2>
+  <form class="stack" method="post" action="/quan-tri/danh-muc<%= edit?'/'+edit.id:'' %>">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="form-grid">
+      <label>Tên <input name="name" value="<%= edit?.name || '' %>" required maxlength="120"></label>
+      <label>Slug <input name="slug" value="<%= edit?.slug || '' %>" maxlength="160"></label>
+      <label>Loại <select name="kind">
+        <% for (const key of ['PRODUCT','PROJECT']) { %><option value="<%= key %>" <%= edit?.kind===key?'selected':'' %>><%= contentKinds[key] %></option><% } %>
+      </select></label>
+      <label>Trạng thái <select name="status">
+        <% for (const [key,label] of Object.entries(publications)) { %><option value="<%= key %>" <%= edit?.status===key?'selected':'' %>><%= label %></option><% } %>
+      </select></label>
+      <label>Thứ tự <input name="sortOrder" type="number" value="<%= edit?.sortOrder || 0 %>" min="-99999" max="99999"></label>
+    </div>
+    <div class="actions"><button type="submit">Lưu danh mục</button><% if (edit) { %><a class="button secondary" href="/quan-tri/danh-muc">Hủy sửa</a><% } %></div>
+  </form>
+</section>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Tên</th><th>Mã danh mục</th><th>Slug</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody><% for (const item of items) { %>
+        <tr><td><a class="inline-link" href="/quan-tri/danh-muc?edit=<%= item.id %>"><%= item.name %></a></td>
+        <td><%= item.code||'—' %></td><td><%= item.slug %></td><td><%= contentKinds[item.kind] %></td><td><%= publications[item.status] %></td>
+        <td><form method="post" action="/quan-tri/danh-muc/<%= item.id %>/xoa" data-confirm="Xóa danh mục này?">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><button type="submit" class="danger">Xóa</button>
+        </form></td></tr>
+      <% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Chưa có danh mục.</p><% } %>
+</section>
+</main></div></div></body></html>

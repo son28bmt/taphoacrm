@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= seo.title || pageTitle %></title>
+  <% if (seo.description) { %><meta name="description" content="<%= seo.description %>"><% } %>
+  <% if (seo.tags) { %><meta name="keywords" content="<%= seo.tags %>"><% } %>
+  <% if (canonical) { %><link rel="canonical" href="<%= canonical %>"><% } %>
+  <% if (site?.googleVerification) { %><meta name="google-site-verification" content="<%= site.googleVerification %>"><% } %>
+  <% if (site?.logoId) { %><link rel="icon" href="/media/<%= site.logoId %>"><% } %>
+  <link rel="stylesheet" href="/public/css/base.css?v=2">
+  <% if (appKind==='client') { %>
+    <link rel="stylesheet" href="/public/css/website.css?v=11">
+    <script defer src="/public/js/website.js?v=3"></script>
+    <script defer src="/public/js/quote.js?v=4"></script>
+  <% } else { %>
+    <link rel="stylesheet" href="/public/css/admin.css?v=14">
+    <script defer src="/public/js/admin.js?v=6"></script>
+  <% } %>
+</head>

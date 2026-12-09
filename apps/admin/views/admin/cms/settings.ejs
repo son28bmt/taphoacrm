@@ -1,0 +1,30 @@
+<%- include('../../partials/admin-header') %>
+<form method="post" class="panel stack">
+  <input type="hidden" name="_csrf" value="<%= csrf() %>">
+  <div class="form-grid">
+  <% for (const [key,label] of Object.entries(settingLabels)) { %>
+    <% if (key==='logoId') { %>
+    <%- include('image-field',{field:'logoId',label,selected:[value.logoId],multiple:false,emptyLabel:'Dùng nhận diện chữ'}) %>
+    <% } else if (['showPrices','careersEnabled'].includes(key)) { %>
+      <label><%= label %><select name="<%= key %>"><option value="0" <%= !value[key]?'selected':'' %>>Tắt</option><option value="1" <%= value[key]?'selected':'' %>>Bật</option></select></label>
+    <% } else if (['footer','privacy','defaultDescription'].includes(key)) { %>
+      <label class="full"><%= label %><textarea name="<%= key %>" rows="<%= key==='privacy'?7:3 %>"><%= value[key] || '' %></textarea></label>
+    <% } else { %>
+      <label><%= label %><input name="<%= key %>" value="<%= value[key] || '' %>"
+        type="<%= ['contactEmail','hrEmail','notifyEmail'].includes(key)?'email':['zalo','facebook','video','maps'].includes(key)?'url':'text' %>"
+        <%= key==='name'?'required':'' %>></label>
+    <% } %>
+  <% } %>
+  </div>
+  <label>Menu theo thứ tự (cách nhau bằng dấu phẩy)
+    <input name="menu" value="<%= value.menu.join(',') %>">
+    <small>ABOUT, PRODUCT, SERVICE, PROJECT, NEWS, CAREER, PARTNER</small>
+  </label>
+  <label>SEO theo trang (JSON). Mỗi đường dẫn có hai trường: title và description
+    <textarea name="pageSeo" rows="9" spellcheck="false"><%= JSON.stringify(value.pageSeo,null,2) %></textarea>
+    <small>Đường dẫn hợp lệ: <%= staticPages.map(([path])=>path).join(', ') %></small>
+  </label>
+  <div><button type="submit">Lưu cấu hình</button></div>
+</form>
+<script defer src="/public/js/cms-images.js"></script>
+</main></div></div></body></html>

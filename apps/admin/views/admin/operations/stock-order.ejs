@@ -1,0 +1,98 @@
+<%- include('../../partials/admin-header') %>
+<% const root='/quan-tri/van-hanh/kho'; const base=root+'/don/'+order.id;
+   const remaining=line=>line.fulfillmentQuantity.minus(line.issuedQuantity);
+   const unheld=line=>remaining(line).minus(line.heldQuantity);
+   const anyHeld=order.lines.some(line=>line.heldQuantity.gt(0));
+   const anyUnheld=order.lines.some(line=>unheld(line).gt(0));
+   const anyPicked=order.issueLines.length>0; %>
+<p><a class="inline-link" href="<%= root %>?warehouseId=<%= order.warehouseId %>">Về tồn kho</a></p>
+<section class="panel stack">
+  <h2>Tiến độ đơn hàng</h2>
+  <p><%= order.destination.name %> · <%= order.destination.address %></p>
+  <% if (order.holdExpiresAt) { %><p>Hạn giữ phần chưa soạn <strong><%= formatDate(order.holdExpiresAt) %></strong>.</p><% } %>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Mặt hàng</th><th>Đơn vị cơ sở</th><th class="numeric">Yêu cầu</th><th class="numeric">Đang giữ</th><th class="numeric">Đã soạn chờ xuất</th><th class="numeric">Đã xuất</th><th class="numeric">Còn phải xuất</th></tr></thead>
+    <tbody><% for (const line of order.lines) { %><tr>
+      <td><strong><%= line.skuCode %></strong> · <%= line.title %></td><td><%= orderUnits[line.baseUnit] %></td>
+      <td class="numeric"><%= line.baseQuantity %><% if (line.retryQuantity.gt(0)) { %> · Giao lại <%= line.retryQuantity %><% } %></td><td class="numeric"><%= line.heldQuantity %></td><td class="numeric"><%= line.pickedQuantity %></td><td class="numeric"><%= line.issuedQuantity %></td>
+      <td class="numeric"><%= remaining(line) %></td>
+    </tr><% } %></tbody>
+  </table></div>
+</section>
+<% if (order.stops.length) { %>
+  <section class="panel stack">
+    <h2>Chuyến đã chốt</h2>
+    <div class="actions">
+      <% for (const stop of order.stops) { %><a class="button secondary" href="<%= base %>?stopId=<%= stop.id %>"><%= stop.trip.routeName %> · <%= stop.trip.vehicle.plate %></a><% } %>
+      <% if (order.selected) { %><a class="inline-link" href="<%= base %>">Xem hàng chưa xếp chuyến</a><% } %>
+    </div>
+    <% if (order.selected) { %>
+      <p><a class="inline-link" href="/quan-tri/van-hanh/chuyen/<%= order.selected.tripId %>/in/bang-ke">In bảng kê hàng của chuyến</a></p>
+    <% } %>
+  </section>
+<% } %>
+<div class="admin-grid">
+  <% if (anyUnheld) { %><section class="panel stack">
+    <h2>Giữ hàng</h2>
+    <form method="post" action="<%= base %>/giu">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
+      <button type="submit">Giữ toàn bộ phần còn thiếu</button>
+    </form>
+    <details><summary>Giữ một phần theo số lượng khả dụng</summary>
+      <form class="stack" method="post" action="<%= base %>/giu">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
+        <% for (const line of order.lines.filter(line=>unheld(line).gt(0))) { %>
+          <label><%= line.skuCode %> · <%= orderUnits[line.baseUnit] %> (tối đa <%= unheld(line) %>)
+            <input type="number" min="0" max="<%= unheld(line) %>" step="0.001" name="qty_<%= line.id %>" value="0">
+          </label>
+        <% } %>
+        <label>Lý do giữ một phần <input name="reason" maxlength="300" required></label>
+        <div><button class="secondary" type="submit">Lưu lượng giữ</button></div>
+      </form>
+    </details>
+  </section><% } %>
+  <% if (anyHeld) { %><section class="panel stack">
+    <h2>Soạn hàng</h2>
+    <form class="stack" method="post" action="<%= base %>/soan">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
+      <% for (const line of order.lines.filter(line=>line.heldQuantity.gt(0))) { %>
+        <label><%= line.skuCode %> · <%= orderUnits[line.baseUnit] %> (đang giữ <%= line.heldQuantity %>)
+          <input type="number" min="0" max="<%= line.heldQuantity %>" step="0.001" name="qty_<%= line.id %>" value="<%= line.pickedQuantity %>" required>
+        </label>
+      <% } %>
+      <div><button type="submit">Lưu số đã soạn</button></div>
+    </form>
+    <details><summary>Giải phóng lượng hàng đang giữ</summary>
+      <form class="filter" method="post" action="<%= base %>/giai-phong">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
+        <label>Lý do <input name="reason" maxlength="300" required></label>
+        <button class="secondary" type="submit">Giải phóng</button>
+      </form>
+    </details>
+  </section><% } %>
+  <% if (anyPicked) { %><section class="panel stack">
+    <h2><%= order.selected?'Xuất theo chuyến '+order.selected.trip.routeName:'Xuất hàng chưa xếp chuyến' %></h2>
+    <form class="stack" method="post" action="<%= base %>/xuat">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
+      <input type="hidden" name="requestKey" value="<%= requestKey %>">
+      <% if (order.selected) { %><input type="hidden" name="stopId" value="<%= order.selected.id %>"><% } %>
+      <label>Tham chiếu bàn giao <input name="reference" maxlength="120" required></label>
+      <% for (const line of order.issueLines) { %>
+        <label><%= line.skuCode %> · <%= orderUnits[line.baseUnit] %> (còn có thể xuất <%= line.available %>)
+          <input type="number" min="0" max="<%= line.available %>" step="0.001" name="qty_<%= line.id %>" value="0" required>
+        </label>
+      <% } %>
+      <div><button type="submit">Xác nhận phiếu xuất</button></div>
+    </form>
+  </section><% } %>
+</div>
+<section class="panel stack">
+  <h2>Phiếu xuất</h2>
+  <% if (!order.issues.length) { %><p class="muted">Đơn chưa có phiếu xuất.</p><% } %>
+  <% for (const issue of order.issues) { %><article class="stack" id="phieu-<%= issue.id %>">
+    <h3 class="wrap-anywhere">PX-<%= issue.id %></h3>
+    <p><%= issue.reference %> · <%= issue.actor.name %> · <%= formatDate(issue.createdAt) %><%= issue.stop?' · '+issue.stop.trip.routeName:'' %></p>
+    <ul><% for (const item of issue.lines) { %><li><%= item.orderLine.skuCode %> · <%= item.quantity %> <%= orderUnits[item.orderLine.baseUnit] %></li><% } %></ul>
+  </article><% } %>
+</section>
+</main></div></div></body></html>

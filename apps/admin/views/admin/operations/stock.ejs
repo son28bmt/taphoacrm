@@ -1,0 +1,53 @@
+<%- include('../../partials/admin-header') %>
+<% const root='/quan-tri/van-hanh/kho';
+  const holds={NONE:'Chưa giữ',PARTIAL:'Giữ một phần',HELD:'Đã giữ đủ'}; %>
+<% if (!data.warehouse) { %>
+  <p class="panel muted">Chưa có kho. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a> để thêm chi nhánh và kho.</p>
+<% } else { %>
+<form class="panel filter" method="get">
+  <label>Kho <select name="warehouseId">
+    <% for (const row of data.warehouses) { %><option value="<%= row.id %>" <%= row.id===data.warehouse.id?'selected':'' %>><%= row.branch.name %> · <%= row.name %></option><% } %>
+  </select></label>
+  <label>Tên hoặc SKU <input name="q" maxlength="80" value="<%= data.q %>"></label>
+  <button type="submit">Lọc</button>
+  <a class="button" href="<%= root %>/nhap?warehouseId=<%= data.warehouse.id %>">Nhập kho</a>
+  <a class="button secondary" href="<%= root %>/kiem-kho/moi?warehouseId=<%= data.warehouse.id %>">Tạo phiếu kiểm kho</a>
+  <a class="button secondary" href="<%= root %>/dieu-chinh/moi?warehouseId=<%= data.warehouse.id %>">Điều chỉnh tồn</a>
+  <a class="inline-link" href="/quan-tri/van-hanh/hang-hoan">Hàng chờ nhập hoàn</a>
+  <a class="inline-link" href="<%= root %>/so-bien-dong?warehouseId=<%= data.warehouse.id %>">Sổ biến động kho</a>
+</form>
+<section class="panel stack">
+  <h2>Số dư theo SKU</h2>
+  <% if (data.balances.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>SKU</th><th>Đơn vị</th><th class="numeric">Tồn sổ</th><th class="numeric">Đang giữ</th><th class="numeric">Cách ly</th><th class="numeric">Khả dụng</th><th>Thao tác</th></tr></thead>
+    <tbody><% for (const balance of data.balances) { %><tr>
+      <td><%= balance.sku.code %> · <%= balance.sku.name %></td><td><%= orderUnits[balance.sku.baseUnit] %></td>
+      <td class="numeric"><%= balance.onHand %></td><td class="numeric"><%= balance.held %></td><td class="numeric"><%= balance.quarantined %></td><td class="numeric"><%= balance.onHand.sub(balance.held).sub(balance.quarantined) %></td>
+      <td><a class="inline-link" href="<%= root %>/kiem-kho/moi?warehouseId=<%= data.warehouse.id %>&amp;skuId=<%= balance.sku.id %>">Kiểm SKU</a></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có số dư phù hợp.</p><% } %>
+</section>
+<section class="panel stack">
+  <h2>Kho xử lý đơn đã duyệt</h2>
+  <% if (data.orders.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Đơn</th><th>Điểm giao</th><th>Trạng thái giữ hàng</th><th>Thao tác</th></tr></thead>
+    <tbody><% for (const order of data.orders) { %><tr>
+      <td class="wrap-anywhere">ĐB-<%= order.id %></td><td><%= order.destination.name %></td>
+      <td><%= order.lines.every(line=>line.issuedQuantity.eq(line.baseQuantity.plus(line.retryQuantity)))?'Đã xuất đủ':order.lines.some(line=>line.issuedQuantity.gt(0))?'Đã xuất một phần · '+holds[order.holdStatus]:holds[order.holdStatus] %>
+        <% if (order.holdExpiresAt) { %><div class="muted">Hạn giữ phần chưa soạn <%= formatDate(order.holdExpiresAt) %></div><% } %></td>
+      <td><a class="inline-link" href="<%= root %>/don/<%= order.id %>">Mở đơn kho</a></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có đơn đã duyệt tại kho này.</p><% } %>
+</section>
+<section class="panel stack" id="bien-dong">
+  <h2>Biến động gần đây</h2>
+  <% if (data.movements.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Thời gian</th><th>SKU</th><th>Loại</th><th class="numeric">Số lượng cơ sở</th><th>Ghi chú</th></tr></thead>
+    <tbody><% for (const move of data.movements) { %><tr>
+      <td><%= formatDate(move.createdAt) %></td><td><%= move.sku.code %></td><td><%= movementTypes[move.type] %></td>
+      <td class="numeric"><%= move.quantity %></td><td><%= move.reason || '—' %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có biến động.</p><% } %>
+</section>
+<% } %>
+</main></div></div></body></html>

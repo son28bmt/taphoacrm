@@ -1,0 +1,25 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1>Lập đơn bán</h1>
+  <div class="actions"><a class="button secondary" href="<%= root %>">Danh sách đơn bán</a></div>
+</div>
+<p class="muted">Chọn khách để nhập mặt hàng, kho xuất và điểm giao.</p>
+<form class="panel filter" method="get" action="<%= root %>/truc-tiep">
+  <label>Tên, số điện thoại hoặc mã khách <input type="search" name="q" value="<%= q || '' %>" maxlength="120"></label>
+  <button type="submit">Tìm khách</button>
+  <% if (q) { %><a class="button secondary" href="<%= root %>/truc-tiep">Xóa tìm kiếm</a><% } %>
+</form>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Khách hàng</th><th>Điện thoại</th><th>Khu vực</th><th>Thao tác</th></tr></thead>
+      <tbody><% for (const item of items) { %><tr>
+        <td><a class="inline-link" href="/quan-tri/khach-hang/<%= item.id %>"><%= item.name %></a></td>
+        <td><%= item.phone %></td><td><%= item.zone?.name || '—' %></td>
+        <td><a class="button secondary" href="<%= root %>/truc-tiep/<%= item.id %>" aria-label="Chọn khách <%= item.name %>">Chọn khách</a></td>
+      </tr><% } %></tbody>
+    </table></div>
+    <%- include('/partials/pagination') %>
+  <% } else { %><p class="muted"><%= q?'Không tìm thấy khách phù hợp.':'Chưa có hồ sơ khách hàng trong phạm vi của bạn.' %></p><% } %>
+</section>
+</main></div></div></body></html>

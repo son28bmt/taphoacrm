@@ -1,0 +1,49 @@
+<%- include('../../partials/admin-header') %>
+<% const isAdmin=actor.roleCode==='ADMIN'; const {rows,total,filter,staff,branches}=data; %>
+<% if (isAdmin) { %>
+  <form method="get" class="panel filter">
+    <label>Chi nhánh
+      <select name="branchId"><option value="">Tất cả</option>
+        <% for (const branch of branches) { %><option value="<%= branch.id %>" <%= filter.branchId===branch.id?'selected':'' %>><%= branch.name %></option><% } %>
+      </select>
+    </label>
+    <% for (const [key,label] of [['driverId','Tài xế'],['accountantId','Người ghi hoặc xử lý đối soát']]) { %>
+      <label><%= label %>
+        <select name="<%= key %>"><option value="">Tất cả nhân viên</option>
+          <% for (const person of staff) { %><option value="<%= person.id %>" <%= filter[key]===person.id?'selected':'' %>><%= person.name %><%= person.active?'':' (đã khóa)' %></option><% } %>
+        </select>
+      </label>
+    <% } %>
+    <label>Trạng thái chuyến
+      <select name="status"><option value="">Tất cả trạng thái</option>
+        <% for (const [value,label] of Object.entries(tripStatuses)) { %><option value="<%= value %>" <%= filter.status===value?'selected':'' %>><%= label %></option><% } %>
+      </select>
+    </label>
+    <label>Ngày giao <input type="date" name="day" value="<%= filter.day||'' %>"></label>
+    <button type="submit">Lọc chuyến</button>
+    <a class="inline-link" href="/quan-tri/van-hanh/doi-soat">Xóa bộ lọc</a>
+  </form>
+<% } %>
+<section class="panel stack">
+  <% if (isAdmin) { %><div class="section-head"><h2>Chuyến giao toàn hệ thống</h2><span class="muted"><%= total %> chuyến</span></div><% } %>
+  <% if (rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Chuyến</th><th>Kho</th><th>Ngày và ca</th><th>Tài xế</th><th>Trạng thái chuyến</th><th>Đối soát</th><th>Người đối soát</th></tr></thead>
+    <tbody><% for (const trip of rows) { %><tr>
+      <td><a class="inline-link" href="/quan-tri/van-hanh/doi-soat/<%= trip.id %>"><%= trip.routeName %></a></td>
+      <td><%= trip.warehouse.name %><% if (isAdmin) { %><div class="muted"><%= trip.warehouse.branch.name %></div><% } %></td>
+      <td><%= trip.day.toISOString().slice(0,10).split('-').reverse().join('/') %> · <%= tripShifts[trip.shift] %></td>
+      <td><%= trip.driver.name %></td><td><%= tripStatuses[trip.status] %></td>
+      <td><%= settlementStatuses[trip.settlement?.status] || (trip.status==='HANDED_OFF'?'Chờ đối soát':'Chờ bàn giao') %></td>
+      <td><%= trip.settlement?.accountant.name||'—' %>
+        <% if (trip.settlement?.resolvedBy) { %><div class="muted">Xử lý: <%= trip.settlement.resolvedBy.name %></div><% } %>
+      </td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %>
+    <p class="muted"><%= !isAdmin?'Chưa có chuyến bàn giao trong phạm vi của bạn.':Object.values(filter).some(Boolean)?'Không có chuyến khớp bộ lọc.':total?'Trang này không có chuyến.':'Hệ thống chưa có chuyến giao nào.' %></p>
+    <% if (isAdmin) { %><div class="actions">
+      <a class="inline-link" href="/quan-tri/van-hanh/chuyen">Mở Chuyến giao</a>
+    </div><% } %>
+  <% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

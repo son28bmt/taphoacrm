@@ -1,0 +1,143 @@
+<%- include('../../partials/admin-header') %>
+<% const base='/quan-tri/yeu-cau/'+item.id;
+   const label={RECEIVED:'Tiếp nhận',ASSIGN:'Phân công',STATUS:'Đổi trạng thái',CARE_NOTE:'Thêm ghi chú',CONTACT_REVIEW:'Đối chiếu thông tin',FOLLOW_UP:'Hẹn liên hệ lại'};
+   const notificationLabel={INTAKE:'Yêu cầu mới',ASSIGNMENT:'Phân công',CAREER:'Ứng tuyển'};
+   const deliveryLabel={PENDING:'Chờ gửi',SENDING:'Đang gửi',SENT:'Đã gửi',FAILED:'Gửi lỗi'};
+   const historyLabel=value=>value.status?statuses[value.status]+(value.lossReason?' · '+value.lossReason:''):Object.hasOwn(value,'followUpOn')?(value.followUpOn||'Bỏ hẹn'):Object.hasOwn(value,'ownerId')?(value.name||'Chưa phân công'):
+     Object.hasOwn(value,'conflict')?(value.conflict?'Cần đối chiếu':'Đã đối chiếu'):''; %>
+<p><a class="inline-link" href="/quan-tri/yeu-cau">Danh sách yêu cầu</a></p>
+<% if (item.status==='WON' && (actor.roleCode==='ADMIN'||item.ownerId===actor.id&&actor.operationsAccess?.some(entry=>entry.role==='SALES'))) { %>
+  <div><a class="button" href="/quan-tri/van-hanh/don-ban/tu-yeu-cau/<%= item.id %>">Mở đơn bán</a></div>
+<% } %>
+<div class="admin-grid">
+  <section class="panel stack">
+    <h2>Thông tin tiếp nhận</h2>
+    <dl class="facts">
+      <dt>Khách hàng</dt><dd><a class="inline-link" href="/quan-tri/khach-hang/<%= item.customerId %>"><%= item.customer.name %></a></dd>
+      <dt>Họ tên đã gửi</dt><dd><%= item.contactName %></dd>
+      <dt>Điện thoại</dt><dd><a class="inline-link" href="tel:<%= item.customer.phone %>"><%= item.customer.phone %></a></dd>
+      <dt>Email đã gửi</dt><dd><%= item.contactEmail || '—' %></dd>
+      <dt>Nhu cầu</dt><dd><%= requestKinds[item.kind] %></dd>
+      <dt>Nội dung quan tâm</dt><dd><%= item.interestName || '—' %></dd>
+      <% if (item.interestCode) { %><dt>SKU lúc gửi</dt><dd><%= item.interestCode %></dd><% } %>
+      <dt>Trang gửi</dt><dd><%= item.source %></dd>
+      <dt>Tiếp nhận</dt><dd><%= formatDate(item.createdAt) %></dd>
+      <dt>Đồng ý bảo mật</dt><dd><%= formatDate(item.consentAt) %></dd>
+      <dt>Trạng thái</dt><dd><span class="status status-<%= item.status %>"><%= statuses[item.status] %></span></dd>
+      <dt>Phụ trách</dt><dd><%= item.owner?.name || 'Chưa phân công' %></dd>
+      <% if (item.lossReason) { %><dt>Lý do mất khách</dt><dd class="prose"><%= item.lossReason %></dd><% } %>
+    </dl>
+    <% if (item.items.length) { %>
+      <h3>Mặt hàng yêu cầu báo giá</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th>SKU</th><th>Mặt hàng</th><th class="numeric">Số lượng</th><th>Đơn vị</th></tr></thead>
+        <tbody><% for (const line of item.items) { %><tr><td><%= line.sku %></td><td><%= line.title %></td><td class="numeric"><%= line.quantity %></td><td><%= orderUnits[line.unit] %></td></tr><% } %></tbody>
+      </table></div>
+    <% } %>
+    <p class="prose"><%= item.message %></p>
+    <% if (actor.roleCode==='ADMIN'&&item.conflict) { %>
+      <p class="alert">Thông tin đã gửi khác hồ sơ hiện có. Mở hồ sơ khách hàng để đối chiếu.</p>
+    <% } %>
+  </section>
+  <section class="panel stack">
+    <h2>Xử lý yêu cầu</h2>
+    <% if (!['WON','LOST'].includes(item.status)) { %>
+      <form action="<%= base %>/hen-lai" method="post" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <label>Ngày hẹn liên hệ lại <input name="followUpOn" type="date" value="<%= item.followUpOn?.toISOString().slice(0,10)||'' %>"></label>
+        <div><button type="submit" class="secondary">Lưu ngày hẹn</button></div>
+      </form>
+    <% } %>
+    <% if (actor.roleCode==='ADMIN') { %>
+      <form action="<%= base %>/phan-cong" method="post" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <label>Sale phụ trách <select name="ownerId"><option value="">Chưa phân công</option>
+          <% for (const user of owners) { %><option value="<%= user.id %>" <%= user.id===item.ownerId?'selected':'' %>><%= user.name %><%= user.active?'':' (đã khóa)' %></option><% } %>
+        </select></label>
+        <div><button type="submit">Lưu phân công</button></div>
+      </form>
+    <% } %>
+    <% if (transitions.length) { %>
+      <form action="<%= base %>/trang-thai" method="post" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <label>Trạng thái mới <select name="status">
+          <% for (const code of transitions) { %><option value="<%= code %>"><%= statuses[code] %></option><% } %>
+        </select></label>
+        <% if (transitions.includes('LOST')) { %><label>Lý do khi chọn mất khách hoặc hủy <textarea name="lossReason" maxlength="500" rows="2"></textarea></label><% } %>
+        <div><button type="submit"><%= ['WON','LOST'].includes(item.status)?'Mở lại yêu cầu':'Cập nhật trạng thái' %></button></div>
+      </form>
+    <% } %>
+    <form action="<%= base %>/ghi-chu" method="post" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Ghi chú chăm sóc <textarea name="body" rows="4" maxlength="3000" required></textarea></label>
+      <div><button type="submit">Lưu ghi chú</button></div>
+    </form>
+  </section>
+</div>
+<% if (item.kind==='QUOTE') { %>
+<section class="panel stack" id="bao-gia">
+  <h2>Báo giá</h2>
+  <% if (quotes.items.length) { %>
+    <form class="stack" method="post" action="<%= base %>/bao-gia">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <p>Nhóm giá <strong><%= priceGroups[quotes.priceGroup] %></strong></p>
+      <div class="form-grid">
+        <% for (const line of quotes.items) { %>
+          <label><%= line.sku %> · <%= line.title %> · <%= line.quantity %> <%= orderUnits[line.unit] %>
+            <input name="price_<%= line.id %>" type="number" step="1" min="0" max="100000000" value="<%= line.unitPrice %>" required>
+          </label>
+        <% } %>
+      </div>
+      <label>Ghi chú trên báo giá <textarea name="note" maxlength="500" rows="2"></textarea></label>
+      <div><button type="submit">Lưu phiên bản báo giá</button></div>
+    </form>
+  <% } %>
+  <% if (quotes.versions.length) { %>
+    <ul class="timeline"><% for (const version of quotes.versions) { %><li>
+      <a class="inline-link" href="<%= base %>/bao-gia/<%= version.version %>">Phiên bản <%= version.version %></a>
+      · <%= formatVnd(version.total) %> · <%= version.sellerName %> · <%= formatDate(version.createdAt) %>
+    </li><% } %></ul>
+  <% } else { %><p class="muted">Chưa có phiên bản báo giá.</p><% } %>
+</section>
+<% } %>
+<section class="panel stack">
+  <h2>Ghi chú chăm sóc</h2>
+  <% if (item.careNotes.length) { %>
+    <ul class="timeline"><% for (const note of item.careNotes) { %><li>
+      <strong><%= note.actorName %></strong> <time><%= formatDate(note.createdAt) %></time><p class="prose"><%= note.body %></p>
+    </li><% } %></ul>
+  <% } else { %><p class="muted">Chưa có ghi chú.</p><% } %>
+</section>
+<section class="panel stack">
+  <h2>Lịch sử xử lý</h2>
+  <ul class="timeline"><% for (const history of item.history) { %><li>
+    <strong><%= label[history.action] || history.action %></strong> · <%= history.actorName %>
+    <time><%= formatDate(history.createdAt) %></time>
+    <% const before=historyLabel(history.before); const after=historyLabel(history.after); if (before || after) { %>
+      <p><%= before?before+' → ':'' %><%= after %></p>
+    <% } %>
+  </li><% } %></ul>
+</section>
+<% if (actor.roleCode==='ADMIN') { %>
+  <section class="panel stack">
+    <h2>Thông báo email</h2>
+    <% if (item.notifications.length) { %>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Sự kiện</th><th>Người nhận</th><th>Trạng thái</th><th class="numeric">Lần gửi</th><th>Thao tác</th></tr></thead>
+        <tbody><% for (const job of item.notifications) { %><tr>
+          <td><%= notificationLabel[job.kind] %></td><td><%= job.recipient || 'Chưa cấu hình' %></td>
+          <td><%= deliveryLabel[job.status] %><% if (job.error) { %><div class="muted"><%= job.error %></div><% } %></td>
+          <td class="numeric"><%= job.attempts %>
+            <% if (job.attemptsLog.length) { %><details><summary>Lịch sử gửi</summary><ul>
+              <% for (const entry of job.attemptsLog) { %><li><%= formatDate(entry.createdAt) %> · <%= deliveryLabel[entry.status] %><%= entry.error?' · '+entry.error:'' %></li><% } %>
+            </ul></details><% } %>
+          </td>
+          <td><% if (job.status!=='SENT') { %><form method="post" action="<%= base %>/thong-bao/<%= job.id %>/gui-lai">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="secondary">Gửi lại</button>
+          </form><% } %></td>
+        </tr><% } %></tbody>
+      </table></div>
+    <% } else { %><p class="muted">Chưa có thông báo.</p><% } %>
+  </section>
+<% } %>
+</main></div></div></body></html>

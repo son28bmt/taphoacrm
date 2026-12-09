@@ -1,0 +1,27 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <div class="actions"><a class="button secondary" href="/quan-tri/van-hanh/kho">Tồn kho</a>
+    <% if (data.warehouses.length) { %><a class="button" href="<%= root %>/moi<%= data.warehouseId?'?warehouseId='+data.warehouseId:'' %>">Tạo phiếu</a><% } %>
+  </div>
+</div>
+<form class="panel filter" method="get" action="<%= root %>">
+  <label>Chi nhánh <select name="branchId"><option value="">Tất cả chi nhánh</option>
+    <% for (const branch of data.branches) { %><option value="<%= branch.id %>" <%= branch.id===data.branchId?'selected':'' %>><%= branch.name %></option><% } %>
+  </select></label>
+  <label>Chi nhánh · Kho <select name="warehouseId"><option value="">Tất cả kho được cấp quyền</option>
+    <% for (const row of data.warehouses) { %><option value="<%= row.id %>" <%= row.id===data.warehouseId?'selected':'' %>><%= row.branch.name %> · <%= row.name %></option><% } %>
+  </select></label><button>Lọc phiếu</button>
+</form>
+<section class="panel stack">
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Phiếu</th><th>Chi nhánh · Kho</th><th>Người lập</th><th>Thời gian</th><th class="numeric">Số SKU</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td><a class="inline-link" href="<%= root %>/<%= row.id %>"><%= row.id.slice(0,8).toUpperCase() %></a></td>
+      <td><%= row.warehouse.branch.name %> · <%= row.warehouse.name %></td><td><%= row.actor.name %></td><td><%= formatDate(row.createdAt) %></td>
+      <td class="numeric"><%= row.lines.length %></td><td><%= row.postedAt?'Đã ghi sổ':'Nháp' %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có phiếu ở kho đang lọc.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

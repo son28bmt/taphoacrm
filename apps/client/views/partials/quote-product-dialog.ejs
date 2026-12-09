@@ -1,0 +1,27 @@
+<dialog id="quote-product-dialog" class="quote-dialog" aria-labelledby="quote-catalog-title">
+  <div class="quote-dialog-layout">
+    <header class="quote-dialog-header section-head">
+      <h2 id="quote-catalog-title">Chọn sản phẩm báo giá</h2>
+      <button class="secondary" type="button" data-quote-close>Đóng</button>
+    </header>
+    <div class="quote-filters">
+      <label for="quote-search">Tên sản phẩm hoặc SKU
+        <input id="quote-search" type="search" data-quote-search maxlength="100" autocomplete="off" aria-controls="quote-results">
+      </label>
+      <% if (categories.length) { %><label>Danh mục <select data-quote-category aria-controls="quote-results">
+        <option value="">Tất cả danh mục</option>
+        <% for (const category of categories) { %><option value="<%= category.slug %>"><%= category.name %></option><% } %>
+      </select></label><% } %>
+    </div>
+    <div class="quote-dialog-scroll stack">
+      <p class="muted quote-catalog-message" data-quote-total></p>
+      <p class="muted quote-catalog-message" data-quote-catalog-message role="status"></p>
+      <ul id="quote-results" class="quote-results" data-quote-results aria-label="Sản phẩm có thể báo giá"></ul>
+      <div class="quote-more"><button class="secondary" type="button" data-quote-more hidden>Xem thêm sản phẩm</button></div>
+    </div>
+    <footer class="quote-batch actions">
+      <span class="muted" data-quote-staged aria-live="polite">Chưa tick mặt hàng</span>
+      <button type="button" data-quote-add disabled>Thêm vào yêu cầu</button>
+    </footer>
+  </div>
+</dialog>

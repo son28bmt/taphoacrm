@@ -1,0 +1,52 @@
+<%- include('../partials/website-header') %>
+<main id="main">
+  <section class="hero <%= slides.length?'with-slides':'' %>">
+    <% if (slides.length) { %>
+      <% for (const [index,item] of slides.entries()) { %>
+        <article class="hero-slide" data-slide <%= index?'hidden':'' %>>
+          <% if (item.coverId) { %><img class="hero-photo" src="/media/<%= item.coverId %>" alt="" <%= index?'loading=lazy':'fetchpriority=high' %>><% } %>
+          <div class="wrap hero-inner">
+            <p class="eyebrow"><%= site.name %></p>
+            <h1><%= item.title %></h1>
+            <% if (item.summary) { %><p><%= item.summary %></p><% } %>
+            <div class="actions"><a class="button accent" href="/san-pham">Xem sản phẩm</a><a class="button outline" href="/lien-he?type=QUOTE">Yêu cầu báo giá</a></div>
+          </div>
+        </article>
+      <% } %>
+      <% if (slides.length>1) { %>
+        <div class="wrap slide-controls" aria-label="Chọn ảnh trình chiếu">
+          <% slides.forEach((item,index)=>{ %><button type="button" data-slide-index="<%= index %>" aria-pressed="<%= index===0 %>" aria-label="<%= item.title %>"></button><% }); %>
+        </div>
+      <% } %>
+    <% } else { %>
+      <div class="wrap hero-inner">
+        <h1><%= site.name %></h1>
+        <div class="actions"><a class="button accent" href="/san-pham">Xem sản phẩm</a><a class="button outline" href="/lien-he?type=QUOTE">Yêu cầu báo giá</a></div>
+      </div>
+    <% } %>
+  </section>
+  <% if (milestones.length) { %>
+    <section class="milestones" aria-label="Thành tựu"><div class="wrap milestone-grid">
+      <% for (const item of milestones) { %><div><strong><%= item.title %></strong><p><%= item.summary %></p></div><% } %>
+    </div></section>
+  <% } %>
+  <% if (about) { %>
+    <section class="wrap section home-shelf" aria-label="Giới thiệu Quang Sơn">
+      <%- include('../partials/content-shelf',{items:[about],kind:'ABOUT',heading:'h2'}) %>
+    </section>
+  <% } %>
+  <% for (const [kind,title,items] of [['PRODUCT','Danh mục hàng sỉ',products],['PROJECT','Dự án',projects],['NEWS','Tin tức',news],['PARTNER','Đối tác',partners]]) {
+    if (!items.length) continue; %>
+    <section class="wrap section home-shelf" aria-labelledby="home-<%= kind.toLowerCase() %>">
+      <div class="section-head"><h2 id="home-<%= kind.toLowerCase() %>"><%= title %></h2>
+        <a class="story-action" href="/<%= publicSections[kind][0] %>" aria-label="Xem tất cả <%= title.toLowerCase() %>">Xem tất cả <span aria-hidden="true">→</span></a></div>
+      <% if (kind==='PRODUCT') { %><div class="card-grid product-grid home-products">
+        <% for (const item of items) { %><%- include('../partials/product-card',{item,heading:'h3'}) %><% } %>
+      </div><% } else { %><%- include('../partials/content-shelf',{items,kind,heading:'h3'}) %><% } %>
+    </section>
+  <% } %>
+  <section class="contact-band"><div class="wrap section section-head">
+    <h2>Liên hệ báo giá sỉ</h2><a class="button" href="/lien-he?type=QUOTE">Gửi yêu cầu</a>
+  </div></section>
+</main>
+<%- include('../partials/website-footer') %>

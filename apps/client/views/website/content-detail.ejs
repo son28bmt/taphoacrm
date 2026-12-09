@@ -1,0 +1,32 @@
+<%- include('../partials/website-header') %>
+<main id="main" class="wrap section stack editorial-detail">
+  <nav class="crumb" aria-label="Vị trí"><a href="/">Trang chủ</a> <span aria-hidden="true">/</span>
+    <a href="/<%= publicSections[kind][0] %>"><%= publicSections[kind][1] %></a>
+  </nav>
+  <% if (kind==='ABOUT') { %>
+    <%- include('../partials/about-article',{heading:'h1'}) %>
+  <% } else { %>
+    <article class="article-detail stack<%= kind==='PARTNER'?' partner-detail':'' %>">
+      <header class="article-header">
+        <% if (kind==='PARTNER'&&record.imageSrc) { %><div class="partner-mark" data-media-frame><img src="<%= record.imageSrc %>" alt="" referrerpolicy="no-referrer" data-site-image></div><% } %>
+        <div class="stack">
+          <% if (record.category) { %><a class="inline-link" href="/<%= publicSections[kind][0] %>?group=<%= record.category.slug %>"><%= record.category.name %></a><% } %>
+          <h1><%= record.title %></h1>
+          <% if (record.summary && record.summary.trim()!==record.body?.trim()) { %><p class="lead prose"><%= record.summary %></p><% } %>
+        </div>
+      </header>
+      <% if (kind!=='PARTNER'&&record.imageSrc) { %><div class="article-image" data-media-frame><img src="<%= record.imageSrc %>" alt="" referrerpolicy="no-referrer" data-site-image></div><% } %>
+      <% if (record.body) { %><div class="article-reading prose"><%= record.body %></div><% } %>
+      <%- include('../partials/content-gallery') %>
+      <% if (['SERVICE','PROJECT'].includes(kind)||record.link) { %><div class="actions">
+        <% if (['SERVICE','PROJECT'].includes(kind)) { %>
+          <a class="button" href="/lien-he?type=CONSULT&amp;item=<%= record.id %>">Nhận tư vấn</a>
+          <% if (site.zalo) { %><a class="button secondary" href="<%= site.zalo %>" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a><% } %>
+        <% } %>
+        <% if (record.link) { %><a class="button secondary" href="<%= record.link %>" rel="noopener noreferrer" target="_blank"><%= kind==='PARTNER'?'Website đối tác':'Xem liên kết' %></a><% } %>
+      </div><% } %>
+    </article>
+  <% } %>
+  <% if (form) { %><section class="section stack"><h2>Ứng tuyển</h2><%- include('../partials/inquiry-form') %></section><% } %>
+</main>
+<%- include('../partials/website-footer') %>

@@ -1,0 +1,60 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const {filter,items,categories,branches}=data; const numbers=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:3});
+   const stockRoot='/quan-tri/van-hanh/kho'; const currentQuery=new URLSearchParams(filter).toString();
+   const selectedWarehouse=branches.find(row=>row.id===filter.branchId)?.warehouses[0]; %>
+<div class="section-head admin-page-head">
+  <h1>Quản lý sản phẩm</h1>
+  <div class="actions">
+    <a class="button secondary" href="<%= stockRoot %>/kiem-kho">Phiếu kiểm kho</a>
+    <a class="button secondary" href="/quan-tri/danh-muc/nhap-excel">Nhập Excel</a>
+    <a class="inline-link" href="/quan-tri/danh-muc/nhap-excel/mau">Tải mẫu Excel</a>
+    <a class="button" href="<%= sectionPath %>/moi">Tạo sản phẩm</a>
+  </div>
+</div>
+<form class="panel filter" method="get" action="<%= sectionPath %>">
+  <label>Tên, SKU hoặc mã vạch <input type="search" name="q" maxlength="100" value="<%= filter.q %>"></label>
+  <label>Danh mục <select name="categoryId"><option value="">Tất cả</option>
+    <% for (const group of categories) { %><option value="<%= group.id %>" <%= group.id===filter.categoryId?'selected':'' %>><%= group.name %></option><% } %>
+  </select></label>
+  <label>Chi nhánh <select name="branchId"><option value="">Tất cả chi nhánh</option>
+    <% for (const branch of branches) { %><option value="<%= branch.id %>" <%= branch.id===filter.branchId?'selected':'' %>><%= branch.name %></option><% } %>
+  </select></label>
+  <label>Trạng thái bán <select name="sale"><option value="">Tất cả</option>
+    <% for (const [code,label] of [['active','Đang bán'],['stopped','Ngừng bán'],['unlinked','Chưa có SKU kho']]) { %>
+      <option value="<%= code %>" <%= filter.sale===code?'selected':'' %>><%= label %></option><% } %>
+  </select></label>
+  <label>Tình trạng kho <select name="stock"><option value="">Tất cả</option>
+    <option value="available" <%= filter.stock==='available'?'selected':'' %>>Còn hàng</option>
+    <option value="out" <%= filter.stock==='out'?'selected':'' %>>Hết hàng khả dụng</option>
+  </select></label>
+  <button type="submit">Lọc</button>
+</form>
+<section class="panel stack">
+  <% if (items.length) { %><div class="table-scroll"><table class="products-admin-table">
+    <thead><tr><th>SKU</th><th>Tên sản phẩm</th><th>Ảnh</th><th>Danh mục</th><th>ĐVT</th><th class="numeric">Giá vốn / ĐVT</th><th class="numeric">Tồn sổ</th><th class="numeric">Khả dụng</th><th>Tình trạng kho</th><th>Trạng thái bán</th><th>Website</th><th>Cập nhật nội dung</th><th>Thao tác</th></tr></thead>
+    <tbody><% for (const item of items) { %><tr>
+      <td><%= item.code||'—' %></td>
+      <td><% if (item.contentId) { %><a class="inline-link" href="<%= sectionPath %>/<%= item.contentId %>"><%= item.name %></a><% } else { %><strong><%= item.name %></strong><% } %></td>
+      <td><% if (item.image) { %><img class="product-list-image" src="<%= item.image %>" alt="" width="40" height="40" loading="lazy" data-product-thumbnail><span class="muted" hidden>—</span><% } else { %>—<% } %></td>
+      <td><%= item.categoryName||'—' %></td><td><%= orderUnits[item.baseUnit]||'—' %></td>
+      <td class="numeric"><%= item.baseCost===null?'—':numbers.format(Number(item.baseCost))+' đ' %></td>
+      <td class="numeric"><%= item.skuId?numbers.format(Number(item.onHand)):'—' %></td>
+      <td class="numeric"><%= item.skuId?numbers.format(Number(item.available)):'—' %></td>
+      <td><% if (item.skuId) { %><span class="<%= Number(item.available)>0?'sales-status':'muted' %>"><%= Number(item.available)>0?'Còn hàng':'Hết hàng khả dụng' %></span><% } else { %>Chưa có SKU kho<% } %></td>
+      <td><%= item.active===null?'—':item.active?'Đang bán':'Ngừng bán' %></td><td><%= publications[item.status]||'—' %></td>
+      <td><%= formatDate(item.updatedAt) %></td>
+      <td><div class="actions">
+        <% if (item.skuId&&(!filter.branchId||selectedWarehouse)) { %><a class="inline-link" href="<%= stockRoot %>/kiem-kho/moi?skuId=<%= item.skuId %><%= selectedWarehouse?'&warehouseId='+selectedWarehouse.id:'' %>">Kiểm kho</a><% } %>
+        <% if (item.skuId) { %><details><summary>Thao tác SKU</summary>
+          <a class="inline-link" href="<%= stockRoot %>/so-bien-dong?q=<%= encodeURIComponent(item.code) %><%= selectedWarehouse?'&warehouseId='+selectedWarehouse.id:'' %>">Biến động</a>
+          <form method="post" action="<%= sectionPath %>/sku/<%= item.skuId %>/trang-thai?<%= currentQuery %>" data-confirm="<%= item.active?'Ngừng bán SKU này trong luồng lập đơn?':'Mở bán lại SKU này?' %>">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="active" value="<%= item.active?'0':'1' %>">
+            <button type="submit" class="secondary"><%= item.active?'Ngừng bán':'Mở bán' %></button>
+          </form>
+        </details><% } %>
+      </div></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Không có sản phẩm phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

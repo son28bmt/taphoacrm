@@ -1,0 +1,24 @@
+<%- include('../../partials/admin-header') %>
+<section class="panel stack">
+  <div class="section-head admin-page-head">
+    <span class="muted"><%= items.length %> mục trên trang</span>
+    <div class="actions">
+    <% if (kind==='PRODUCT') { %>
+      <a class="button secondary" href="/quan-tri/danh-muc/nhap-excel">Nhập Excel</a>
+      <a class="inline-link" href="/quan-tri/danh-muc/nhap-excel/mau">Tải mẫu Excel</a>
+    <% } %>
+    <a class="button" href="<%= sectionPath %>/moi">Tạo <%= section.label.toLowerCase() %></a>
+    </div>
+  </div>
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th><%= section.title %></th><% if (['PRODUCT','PROJECT'].includes(kind)) { %><th>Danh mục</th><% } %><th>Trạng thái</th><th class="numeric">Thứ tự</th><th>Cập nhật</th></tr></thead>
+      <tbody><% for (const item of items) { %>
+        <tr><td><a class="inline-link" href="<%= sectionPath %>/<%= item.id %>"><%= item.title %></a><% if (kind==='PRODUCT'&&item.code) { %><div class="muted">SKU <%= item.code %></div><% } %></td>
+          <% if (['PRODUCT','PROJECT'].includes(kind)) { %><td><%= item.category?.name || '—' %></td><% } %><td><%= publications[item.status] %></td><td class="numeric"><%= item.sortOrder %></td><td><%= formatDate(item.updatedAt) %></td></tr>
+      <% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Chưa có nội dung.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

@@ -1,0 +1,29 @@
+<%- include('../partials/website-header') %>
+<% const quotePage=form.kind==='QUOTE'; %>
+<main id="main" class="wrap section stack<%= quotePage?' quote-page':'' %>">
+  <h1><%= quotePage?'Yêu cầu báo giá':'Liên hệ' %></h1>
+  <div class="contact-grid<%= quotePage?' contact-grid-quote':'' %>">
+    <% if (quotePage) { %><%- include('../partials/inquiry-form') %><% } %>
+    <section class="stack<%= quotePage?' panel contact-sidebar':'' %>" aria-label="Thông tin liên hệ">
+      <h2><%= site.legalName || site.name %></h2>
+      <% if (site.address) { %><p><%= site.address %></p><% } %>
+      <% if (site.phone) { %><p><a class="inline-link" href="tel:<%= site.phone.replace(/[^+\d]/g,'') %>"><%= site.phone %></a></p><% } %>
+      <% if (site.contactEmail) { %><p><a class="inline-link" href="mailto:<%= site.contactEmail %>"><%= quotePage?'Gửi email':site.contactEmail %></a></p><% } %>
+      <% if (site.zalo) { %><p><a class="inline-link" href="<%= site.zalo %>" rel="noopener noreferrer" target="_blank">Nhắn Zalo</a></p><% } %>
+      <% for (const employee of helpers) { %>
+        <article class="panel stack">
+          <h3><%= employee.title %></h3><p><%= employee.summary %></p>
+          <% if (employee.phone) { %><a class="inline-link" href="tel:<%= employee.phone.replace(/[^+\d]/g,'') %>"><%= employee.phone %></a><% } %>
+          <% if (employee.link) { %><a class="inline-link" href="<%= employee.link %>" rel="noopener noreferrer" target="_blank">Liên hệ hỗ trợ</a><% } %>
+        </article>
+      <% } %>
+      <% if (site.maps) { %>
+        <% if (quotePage) { %><details class="contact-map"><summary>Xem bản đồ</summary><% } %>
+        <iframe src="<%= site.maps %>" title="Vị trí trên Google Maps" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <% if (quotePage) { %></details><% } %>
+      <% } %>
+    </section>
+    <% if (!quotePage) { %><%- include('../partials/inquiry-form') %><% } %>
+  </div>
+</main>
+<%- include('../partials/website-footer') %>

@@ -1,0 +1,18 @@
+<%- include('/partials/head') %>
+<body class="admin">
+<main class="login-screen">
+  <section class="panel login-panel stack">
+    <a href="<%= clientOrigin %>/" class="wordmark"><span class="mark" aria-hidden="true">QS</span> Quang Sơn CRM</a>
+    <h1>Đăng nhập</h1>
+    <% if (changed) { %><p class="notice" role="status">Đã đổi mật khẩu. Vui lòng đăng nhập lại.</p><% } %>
+    <form method="post" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Email <input type="email" name="email" maxlength="254" autocomplete="username" required></label>
+      <label>Mật khẩu <input type="password" name="password" maxlength="128" autocomplete="current-password" required></label>
+      <button type="submit">Đăng nhập</button>
+    </form>
+    <a href="<%= clientOrigin %>/" class="inline-link">Về website</a>
+  </section>
+</main>
+</body>
+</html>

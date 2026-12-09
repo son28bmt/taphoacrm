@@ -1,0 +1,16 @@
+<div class="stack cms-image-field" data-image-field>
+  <label><%= label %>
+    <select name="<%= field %>" data-image-choice <%- multiple?'multiple size="4"':'' %>>
+      <% if (!multiple) { %><option value=""><%= emptyLabel %></option><% } %>
+      <% for (const photo of media) { %><option value="<%= photo.id %>" <%= selected.includes(photo.id)?'selected':'' %>><%= photo.name %></option><% } %>
+    </select>
+  </label>
+  <% if (!multiple) { %><img class="cms-image-preview" alt="Xem trước ảnh đã chọn" data-image-preview
+    <% if (selected[0]) { %>src="/media/<%= selected[0] %>"<% } else { %>hidden<% } %>><% } %>
+  <div class="actions" data-image-controls hidden>
+    <button class="secondary" type="button" data-image-upload><%= multiple?'Tải ảnh bổ sung':'Tải ảnh lên' %></button>
+    <input type="file" accept="image/jpeg,image/png,image/webp" data-image-source <%= multiple?'multiple':'' %> hidden>
+    <small class="muted">JPG, PNG, WebP · tối đa 2 MB mỗi ảnh</small>
+  </div>
+  <p class="cms-image-message" data-image-message role="status"></p>
+</div>

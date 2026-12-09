@@ -1,0 +1,88 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const stockPath='/quan-tri/van-hanh/kho';
+   const back=data.warehouse?stockPath+'?warehouseId='+data.warehouse.id:stockPath; %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <div class="actions"><a class="button secondary" href="<%= back %>">Về tồn kho</a></div>
+</div>
+<% if (!data.warehouse) { %>
+  <p class="panel muted">Chưa có kho để nhập hàng. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Thêm kho trong Thiết lập vận hành</a>.</p>
+<% } else { %>
+  <% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+  <% if (data.saved) { %>
+    <div class="notice section-head" role="status">
+      <span>Đã ghi phiếu <strong><%= data.saved.reason %></strong> · <%= data.saved.movements.length %> mặt hàng</span>
+      <a class="inline-link" href="<%= stockPath %>/so-bien-dong?warehouseId=<%= data.warehouse.id %>">Sổ biến động kho</a>
+    </div>
+    <details class="panel task-panel">
+      <summary>Chi tiết phiếu đã ghi</summary>
+      <dl class="facts">
+        <dt>Loại phiếu</dt><dd><%= data.saved.type==='OPENING'?'Tồn đầu kỳ':'Nhập hàng' %></dd>
+        <dt>Thời điểm ghi</dt><dd><%= formatDate(data.saved.createdAt) %></dd>
+      </dl>
+      <div class="table-scroll receipt-history"><table>
+        <thead><tr><th>Mặt hàng</th><th>Đơn vị</th><th class="numeric">Số lượng</th></tr></thead>
+        <tbody><% for (const movement of data.saved.movements) { %><tr>
+          <td><%= movement.sku.code %> · <%= movement.sku.name %></td>
+          <td><%= orderUnits[movement.sku.baseUnit] %></td><td class="numeric"><%= movement.quantity %></td>
+        </tr><% } %></tbody>
+      </table></div>
+    </details>
+  <% } %>
+  <script type="module" src="/public/js/stock-receipt.js?v=3"></script>
+  <form method="post" action="<%= receiptPath %>" class="receipt-layout" data-receipt data-lookup="<%= receiptPath %>/mat-hang"
+        data-max-lines="<%= maxLines %>" data-unit-labels="<%= JSON.stringify(orderUnits) %>">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <input type="hidden" name="requestKey" value="<%= requestKey %>">
+    <section class="panel stack receipt-items">
+      <%- include('sku-picker',{categories:data.categories,shortcut:false}) %>
+      <p class="receipt-announcement" data-receipt-status aria-live="polite"></p>
+      <p data-receipt-empty class="muted" <%= data.rows.length?'hidden':'' %>>Chọn mặt hàng để thêm vào phiếu.</p>
+      <div class="table-scroll receipt-lines" data-receipt-table <%= data.rows.length?'':'hidden' %>><table>
+        <thead><tr><th scope="col">Mặt hàng</th><th scope="col">ĐVT</th><th scope="col" class="numeric">Số lượng</th><th scope="col"><span class="receipt-announcement">Thao tác</span></th></tr></thead>
+        <tbody data-receipt-lines>
+          <% for (const row of data.rows) { %><tr>
+            <td>
+              <input type="hidden" name="skuId[]" value="<%= row.skuId %>">
+              <strong data-receipt-name><%= row.sku?.name||'SKU không còn khả dụng' %></strong>
+              <small class="muted" data-receipt-code><%= row.sku?.code||'' %></small>
+            </td>
+            <td data-receipt-unit><%= orderUnits[row.sku?.baseUnit]||'—' %></td>
+            <td class="numeric"><input name="quantity[]" aria-label="Số lượng <%= row.sku?.name||'mặt hàng' %>"
+              inputmode="decimal" maxlength="16" value="<%= row.quantity %>" required></td>
+            <td><button type="button" class="secondary receipt-remove" data-receipt-remove aria-label="Bỏ <%= row.sku?.name||'mặt hàng' %>">×</button></td>
+          </tr><% } %>
+        </tbody>
+      </table></div>
+      <template data-receipt-template><tr>
+        <td><input type="hidden" name="skuId[]"><strong data-receipt-name></strong><small class="muted" data-receipt-code></small></td>
+        <td data-receipt-unit></td>
+        <td class="numeric"><input name="quantity[]" inputmode="decimal" maxlength="16" required></td>
+        <td><button type="button" class="secondary receipt-remove" data-receipt-remove>×</button></td>
+      </tr></template>
+    </section>
+    <section class="panel stack receipt-info">
+      <div class="section-head"><h2>Thông tin phiếu</h2><span class="muted"><strong data-receipt-count><%= data.rows.length %></strong> mặt hàng</span></div>
+      <% if (data.warehouses.length===1) { %>
+        <input type="hidden" name="warehouseId" value="<%= data.warehouse.id %>">
+        <dl class="facts receipt-warehouse">
+          <dt>Kho nhập</dt><dd><%= data.warehouse.name %><small class="muted"><%= data.warehouse.branch.name %></small></dd>
+        </dl>
+      <% } else { %>
+        <label>Kho nhập <select name="warehouseId" required>
+          <% for (const warehouse of data.warehouses) { %><option value="<%= warehouse.id %>" <%= warehouse.id===data.warehouse.id?'selected':'' %>><%= warehouse.branch.name %> · <%= warehouse.name %></option><% } %>
+        </select></label>
+      <% } %>
+      <label>Loại nhập <select name="type" required>
+        <option value="RECEIPT">Nhập hàng</option>
+        <option value="OPENING" <%= draft.type==='OPENING'?'selected':'' %>>Tồn đầu kỳ</option>
+      </select></label>
+      <label>Số chứng từ hoặc lý do
+        <textarea name="reason" rows="2" minlength="3" maxlength="300" required placeholder="Ví dụ: PN-001"><%= draft.reason||'' %></textarea>
+        <small>Nhập ít nhất 3 ký tự.</small>
+      </label>
+      <button type="submit">Ghi phiếu nhập</button>
+    </section>
+  </form>
+<% } %>
+</main></div></div></body></html>

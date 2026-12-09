@@ -1,0 +1,12 @@
+<article class="about-article stack">
+  <div class="about-intro<%= record.imageSrc?' has-image':'' %>">
+    <div class="about-copy stack">
+      <<%= heading %>><%= record.title %></<%= heading %>>
+      <% if (record.summary && record.summary.trim()!==record.body?.trim()) { %><p class="lead prose"><%= record.summary %></p><% } %>
+    </div>
+    <% if (record.imageSrc) { %><div class="about-media" data-media-frame><img src="<%= record.imageSrc %>" alt="" referrerpolicy="no-referrer" data-site-image></div><% } %>
+  </div>
+  <% if (record.body) { %><div class="article-reading prose"><%= record.body %></div><% } %>
+  <%- include('content-gallery') %>
+  <% if (record.link) { %><p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p><% } %>
+</article>

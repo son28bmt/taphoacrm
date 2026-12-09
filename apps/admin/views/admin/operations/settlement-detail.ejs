@@ -1,0 +1,40 @@
+<%- include('../../partials/admin-header') %>
+<% const root='/quan-tri/van-hanh/doi-soat'; const {trip,expected,declared,complete}=data; const row=trip.settlement; %>
+<p><a class="button secondary" href="<%= root %>/<%= trip.id %>/xuat-excel">Tải Excel đối soát chuyến</a></p>
+<p><a class="inline-link" href="<%= root %>">Danh sách đối soát</a></p>
+<section class="panel stack">
+  <h2><%= trip.routeName %> · <%= trip.warehouse.name %></h2>
+  <dl class="facts">
+    <dt>Phải thu theo lượng giao</dt><dd><%= formatVnd(row?.expected ?? expected) %></dd>
+    <dt>Tài xế báo thu</dt><dd><%= formatVnd(row?.declared ?? declared) %></dd>
+    <dt>Tài xế</dt><dd><%= trip.driver.name %></dd>
+    <dt>Trạng thái chuyến</dt><dd><%= tripStatuses[trip.status] %></dd>
+    <% if (row) { %>
+      <dt>Kế toán thực nhận</dt><dd><%= formatVnd(row.received) %></dd>
+      <dt>Thực nhận trừ phải thu</dt><dd><%= formatVnd(row.received.minus(row.expected)) %></dd>
+      <dt>Thực nhận trừ báo thu</dt><dd><%= formatVnd(row.received.minus(row.declared)) %></dd>
+      <dt>Trạng thái</dt><dd><%= settlementStatuses[row.status] %></dd>
+      <dt>Người ghi nhận</dt><dd><%= row.accountant.name %> · <%= formatDate(row.createdAt) %></dd>
+    <% } %>
+  </dl>
+  <% if (!complete) { %><p class="notice"><%= trip.status==='HANDED_OFF'?'Chờ xác nhận đủ các điểm giao.':'Chuyến đang chờ bàn giao.' %> <a class="inline-link" href="/quan-tri/van-hanh/chuyen/<%= trip.id %>">Xem chuyến giao</a></p><% } %>
+  <% if (complete && !row) { %>
+    <form class="stack" method="post" action="<%= root %>/<%= trip.id %>/ghi-nhan">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Tiền thực nhận (đ) <input name="received" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="22" required></label>
+      <label>Ghi chú nếu có chênh lệch <textarea name="note" maxlength="300" rows="2"></textarea></label>
+      <div><button type="submit">Ghi nhận đối soát</button></div>
+    </form>
+  <% } %>
+  <% if (row?.note) { %><p class="prose"><%= row.note %></p><% } %>
+  <% if (row?.status==='DISPUTED') { %>
+    <form class="stack" method="post" action="<%= root %>/<%= trip.id %>/xu-ly">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Kết quả xử lý chênh lệch <textarea name="resolution" maxlength="300" rows="2" required></textarea></label>
+      <div><button type="submit">Xác nhận đã xử lý</button></div>
+    </form>
+  <% } %>
+  <% if (row?.resolution) { %><p><strong><%= row.resolvedBy.name %></strong> · <%= formatDate(row.resolvedAt) %></p>
+    <p class="prose"><%= row.resolution %></p><% } %>
+</section>
+</main></div></div></body></html>

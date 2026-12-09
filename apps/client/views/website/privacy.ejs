@@ -1,0 +1,12 @@
+<%- include('../partials/website-header') %>
+<main id="main" class="wrap section stack reading">
+  <h1>Chính sách bảo mật</h1>
+  <% if (site.privacy) { %><p class="prose"><%= site.privacy %></p><% } else { %>
+    <p>Thông tin anh chị cung cấp được dùng để phản hồi yêu cầu tư vấn, báo giá hoặc ứng tuyển. Nhân viên phụ trách được cấp quyền xem dữ liệu cần thiết để xử lý yêu cầu.</p>
+    <p>Vui lòng liên hệ <%= site.name %> nếu cần kiểm tra, cập nhật hoặc yêu cầu xóa thông tin đã gửi.</p>
+  <% } %>
+  <div class="actions"><a class="button secondary" href="/lien-he">Liên hệ</a>
+    <% if (site.analyticsId || site.pixelId) { %><button class="secondary" type="button" data-tracking-reset>Tắt cookie phân tích</button><% } %>
+  </div>
+</main>
+<%- include('../partials/website-footer') %>

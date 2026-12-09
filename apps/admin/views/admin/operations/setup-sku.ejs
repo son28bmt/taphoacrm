@@ -1,0 +1,60 @@
+<section class="panel stack">
+  <h2>SKU và quy đổi</h2>
+  <details class="task-panel"><summary>Tạo SKU</summary>
+  <form class="stack" method="post" action="<%= setup %>/sku" data-setup-product data-lookup="<%= setup %>/san-pham">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <div class="form-grid">
+      <label>SKU <input name="code" maxlength="80" required></label>
+      <label>Tên mặt hàng <input name="name" maxlength="180" required></label>
+      <label>Đơn vị cơ sở <select name="baseUnit">
+        <% for (const [code,name] of Object.entries(orderUnits)) { %><option value="<%= code %>"><%= name %></option><% } %>
+      </select></label>
+      <label>Sản phẩm trên website <select name="contentId" data-setup-choices><option value="">Không liên kết</option></select></label>
+      <div class="full stack" data-setup-search-controls hidden>
+        <div class="actions"><label>Tìm sản phẩm chưa liên kết <input type="search" maxlength="80" data-setup-product-search></label>
+          <button type="button" class="secondary" data-setup-product-find>Tìm sản phẩm</button></div>
+        <p class="muted" data-setup-product-status role="status"></p>
+      </div>
+      <label>Đơn vị đóng gói <select name="packUnit"><option value="">Không thêm</option>
+        <% for (const [code,name] of Object.entries(orderUnits)) { %><option value="<%= code %>"><%= name %></option><% } %>
+      </select></label>
+      <label>Số đơn vị cơ sở trên một đơn vị đóng gói <input name="packFactor" type="number" min="0.001" step="0.001" max="999999999.999"></label>
+    </div>
+    <div><button type="submit">Tạo SKU</button></div>
+  </form>
+  </details>
+  <form class="filter setup-search" method="get" action="<%= setup %>">
+    <input type="hidden" name="tab" value="sku">
+    <% if (data.customer) { %><input type="hidden" name="customerId" value="<%= data.customer.id %>"><% } %>
+    <label>Tên, SKU hoặc mã vạch <input type="search" name="q" value="<%= data.q %>" maxlength="80"></label>
+    <button class="secondary" type="submit">Tìm</button>
+  </form>
+  <% if (!data.skus.length) { %><p class="muted"><%= data.q?'Không tìm thấy SKU phù hợp.':'Chưa có SKU trên trang này.' %></p><% } %>
+  <% if (data.skus.length) { %><div class="setup-sku-list">
+  <% for (const sku of data.skus) { %>
+    <details name="setup-sku" class="setup-sku-row" <%= sku.id===data.focusSku?'open':'' %>>
+      <summary><span><strong><%= sku.code %></strong> · <%= sku.name %></span> <span class="muted">· <%= orderUnits[sku.baseUnit] %> · <%= sku.units.length %> đơn vị</span></summary>
+      <% if (sku.barcode||sku.brand||sku.supplier||sku.imageReference) { %>
+        <dl class="facts">
+          <% if (sku.barcode) { %><dt>Barcode</dt><dd><%= sku.barcode %></dd><% } %>
+          <% if (sku.brand) { %><dt>Thương hiệu</dt><dd><%= sku.brand %></dd><% } %>
+          <% if (sku.supplier) { %><dt>Nhà cung cấp</dt><dd><%= sku.supplier %></dd><% } %>
+          <% if (sku.imageReference) { %><dt>URL ảnh tham chiếu</dt><dd class="wrap-anywhere"><%= sku.imageReference %></dd><% } %>
+        </dl>
+      <% } %>
+      <p><%= sku.units.map(entry=>orderUnits[entry.unit]+' × '+entry.factor.toString()).join(' · ') %></p>
+      <% const units=Object.entries(orderUnits).filter(([code])=>!sku.units.some(entry=>entry.unit===code)); %>
+      <% if (units.length) { %><form class="filter" method="post" action="<%= setup %>/sku-unit">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="id" value="<%= sku.id %>">
+        <input type="hidden" name="q" value="<%= data.q %>">
+        <input type="hidden" name="page" value="<%= data.page %>">
+        <label>Đơn vị <select name="unit"><% for (const [code,name] of units) { %><option value="<%= code %>"><%= name %></option><% } %></select></label>
+        <label>Hệ số <input name="factor" type="number" min="0.001" step="0.001" max="999999999.999" required></label>
+        <button class="secondary" type="submit">Thêm quy đổi</button>
+      </form><% } %>
+    </details>
+  <% } %>
+  </div><% } %>
+  <%- include('/partials/pagination') %>
+</section>

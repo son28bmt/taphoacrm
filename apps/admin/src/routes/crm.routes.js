@@ -1,0 +1,23 @@
+import { Router } from 'express';
+import { authenticate } from '../../../../shared/middleware/authenticate.js';
+import { adminOnly } from '../../../../shared/middleware/authorize.js';
+import { verifyCsrf } from '../../../../shared/middleware/csrf.js';
+import { addNote,assign,followUp,requests,showRequest,status } from '../controllers/requests.controller.js';
+import { customers,editCustomer,showCustomer } from '../controllers/customers.controller.js';
+import { retry } from '../controllers/notifications.controller.js';
+import { downloadQuote,saveQuote,showQuote } from '../controllers/quotes.controller.js';
+
+export const crmRoutes=Router();
+crmRoutes.get('/yeu-cau',authenticate,requests);
+crmRoutes.get('/yeu-cau/:id',authenticate,showRequest);
+crmRoutes.post('/yeu-cau/:id/bao-gia',authenticate,verifyCsrf,saveQuote);
+crmRoutes.get('/yeu-cau/:id/bao-gia/:version',authenticate,showQuote);
+crmRoutes.get('/yeu-cau/:id/bao-gia/:version/pdf',authenticate,downloadQuote);
+crmRoutes.post('/yeu-cau/:id/trang-thai',authenticate,verifyCsrf,status);
+crmRoutes.post('/yeu-cau/:id/ghi-chu',authenticate,verifyCsrf,addNote);
+crmRoutes.post('/yeu-cau/:id/hen-lai',authenticate,verifyCsrf,followUp);
+crmRoutes.post('/yeu-cau/:id/phan-cong',authenticate,adminOnly,verifyCsrf,assign);
+crmRoutes.post('/yeu-cau/:id/thong-bao/:notificationId/gui-lai',authenticate,adminOnly,verifyCsrf,retry);
+crmRoutes.get('/khach-hang',authenticate,customers);
+crmRoutes.get('/khach-hang/:id',authenticate,showCustomer);
+crmRoutes.post('/khach-hang/:id',authenticate,adminOnly,verifyCsrf,editCustomer);

@@ -1,0 +1,20 @@
+<% const newsShelf=kind==='NEWS'; const partnerShelf=kind==='PARTNER'; const aboutShelf=kind==='ABOUT';
+   const featureFirst=newsShelf||aboutShelf; const Heading=heading;
+   const action=partnerShelf?'Xem đối tác':newsShelf?'Đọc bài':aboutShelf?'Xem giới thiệu':'Xem chi tiết'; %>
+<div class="content-shelf <%= partnerShelf?'partner-shelf':'editorial-shelf' %>" data-content-shelf="<%= kind.toLowerCase() %>">
+  <% for (const [index,item] of items.entries()) {
+    const featured=featureFirst&&index===0;
+    const href=detailPath(kind,item.slug);
+    const hasImage=Boolean(item.imageSrc); %>
+    <article class="story-card<%= featured?' story-feature':'' %><%= hasImage?' has-image':'' %>">
+      <% if (hasImage) { %><a class="story-media" href="<%= href %>" tabindex="-1" aria-hidden="true" data-media-frame>
+        <img src="<%= item.imageSrc %>" alt="" loading="lazy" referrerpolicy="no-referrer" data-site-image>
+      </a><% } %>
+      <div class="story-copy">
+        <<%= Heading %> class="story-title"><a href="<%= href %>"><%= item.title %></a></<%= Heading %>>
+        <% if (item.summary) { %><p class="story-excerpt"><%= item.summary %></p><% } %>
+        <a class="story-action" href="<%= href %>" aria-label="<%= action %>: <%= item.title %>"><%= action %> <span aria-hidden="true">→</span></a>
+      </div>
+    </article>
+  <% } %>
+</div>

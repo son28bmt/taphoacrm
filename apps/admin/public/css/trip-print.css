@@ -1,0 +1,68 @@
+@page {
+  size: A4 portrait;
+  margin: 13mm;
+  @bottom-right {
+    content: "Trang " counter(page) " / " counter(pages);
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #f3f6f4;
+  color: #182822;
+  font: 15px/1.45 system-ui, sans-serif;
+}
+button { font: inherit; }
+.toolbar, .sheet {
+  width: min(100% - 2rem, 52rem);
+  margin: 1rem auto;
+}
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.toolbar a { color: #185740; padding-block: .65rem; }
+.toolbar button {
+  padding: .65rem .9rem;
+  border: 1px solid #185740;
+  border-radius: .45rem;
+  background: #185740;
+  color: white;
+  cursor: pointer;
+}
+.sheet { padding: clamp(.9rem, 4vw, 2.2rem); border: 1px solid #cbd7d1; background: white; }
+.sheet-header { border-bottom: 2px solid #25483a; margin-bottom: 1.2rem; padding-bottom: .75rem; }
+h1, h2, p, address { margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: clamp(1.25rem, 3vw, 1.8rem); }
+h2 { font-size: 1.05rem; }
+.route { font-size: 1.12rem; font-weight: 700; }
+.trip-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem 1rem; margin: .85rem 0; }
+.trip-facts dt { font-weight: 650; }
+.trip-facts dd { margin: 0; overflow-wrap: anywhere; }
+.reference, .status-note { font-size: .87rem; }
+.status-note { margin-top: .4rem; font-weight: 650; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: .42rem .38rem; border: 1px solid #87938d; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+thead { background: #eaf0ec; }
+.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.stop { margin-top: 1rem; }
+.stop-heading { margin-bottom: .45rem; }
+address { font-style: normal; }
+.signatures { display: grid; grid-template-columns: repeat(2, 1fr); text-align: center; padding-bottom: 2.6rem; margin-top: 1.4rem; font-weight: 650; }
+
+@media screen and (max-width: 520px) {
+  .toolbar, .sheet { width: calc(100% - 1rem); }
+  th, td { padding: .3rem .22rem; font-size: .8rem; }
+}
+
+@media print {
+  body { color: #000; background: #fff; font-size: 10pt; }
+  .toolbar { display: none; }
+  .sheet { width: 100%; margin: 0; padding: 0; border: 0; }
+  h1 { font-size: 17pt; }
+  h2 { font-size: 12pt; }
+  .sheet-header, .stop-heading, .signatures, tr { break-inside: avoid; }
+  .stop-heading { break-after: avoid; }
+  thead { display: table-header-group; }
+  th, td { padding: .22rem .38rem; border-color: #666; }
+  .signatures { margin-top: .85rem; padding-bottom: 2.2rem; }
+}

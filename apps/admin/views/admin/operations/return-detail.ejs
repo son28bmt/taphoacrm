@@ -1,0 +1,32 @@
+<%- include('../../partials/admin-header') %>
+<% const pending=data.record.lines.filter(line=>line.pendingReturn.gt(line.received)); %>
+<p><a class="inline-link" href="/quan-tri/van-hanh/hang-hoan">Hàng chờ nhập hoàn</a></p>
+<section class="panel stack">
+  <h2><%= data.record.stop.trip.routeName %> · <%= data.record.stop.order.destination.name %></h2>
+  <% if (pending.length) { %>
+    <form class="stack" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="requestKey" value="<%= requestKey %>">
+      <% for (const line of pending) { const left=line.pendingReturn.minus(line.received); %>
+        <fieldset class="panel stack">
+          <legend><%= line.orderLine.skuCode %> · <%= line.orderLine.title %></legend>
+          <p>Còn chờ <%= left %> <%= orderUnits[line.orderLine.baseUnit] %></p>
+          <div class="form-grid">
+            <label>Có thể bán <input type="number" step="0.001" min="0" max="<%= left %>" name="sellable_<%= line.orderLineId %>" value="0"></label>
+            <label>Cách ly <input type="number" step="0.001" min="0" max="<%= left %>" name="quarantine_<%= line.orderLineId %>" value="0"></label>
+          </div>
+        </fieldset>
+      <% } %>
+      <label>Tham chiếu biên bản nhận <input name="reference" maxlength="120" required></label>
+      <div><button type="submit">Xác nhận nhận hoàn</button></div>
+    </form>
+  <% } else { %><p class="muted">Đã nhận đủ lượng chờ hoàn.</p><% } %>
+</section>
+<% if (data.receipts.length) { %><section class="panel stack">
+  <h2>Phiếu nhập hoàn</h2>
+  <% for (const receipt of data.receipts) { %><article class="stack">
+    <h3><%= receipt.reference %></h3>
+    <p><%= receipt.actor.name %> · <%= formatDate(receipt.createdAt) %></p>
+    <ul><% for (const line of receipt.lines) { %><li><%= line.sku %> · <%= line.title %> · Có thể bán <%= line.sellable %> · Cách ly <%= line.quarantine %></li><% } %></ul>
+  </article><% } %>
+</section><% } %>
+</main></div></div></body></html>

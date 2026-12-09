@@ -1,0 +1,42 @@
+﻿<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const {source,warehouses,teams,points}=data; %>
+<div class="section-head admin-page-head">
+  <h1>Tạo đơn từ báo giá</h1>
+  <div class="actions"><a class="inline-link" href="/quan-tri/yeu-cau/<%= source.id %>">Về yêu cầu của <%= source.customer.name %></a></div>
+</div>
+<% if (source.quotes.length && warehouses.length && teams.length && points.length) { %>
+  <form class="sales-composer" method="post" data-sales-composer>
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <section class="panel stack sales-items">
+      <h2>Mặt hàng trong báo giá</h2>
+      <label class="sales-quote-picker">Phiên bản báo giá <select name="quoteId" required>
+        <% for (const quote of source.quotes) { %><option value="<%= quote.id %>" data-total="<%= formatVnd(quote.total) %>">Phiên bản <%= quote.version %> · <%= formatVnd(quote.total) %></option><% } %>
+      </select></label>
+      <% for (const [index,quote] of source.quotes.entries()) { %>
+        <div class="table-scroll" data-quote-preview="<%= quote.id %>" <%= index?'hidden':'' %>>
+          <table class="sales-quote-lines">
+            <thead><tr><th>Mặt hàng</th><th>Đơn vị</th><th class="numeric">Số lượng</th><th class="numeric">Đơn giá</th></tr></thead>
+            <tbody><% for (const item of quote.items) { %><tr>
+              <td><strong><%= item.title %></strong><small class="muted"><%= item.sku || '—' %></small></td>
+              <td><%= orderUnits[item.unit] || item.unit %></td><td class="numeric"><%= item.quantity %></td>
+              <td class="numeric"><%= formatVnd(item.unitPrice) %></td>
+            </tr><% } %></tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+    <section class="panel stack sales-summary">
+      <div class="section-head"><h2>Thông tin đơn</h2><span class="sales-status">Nháp</span></div>
+      <div class="sales-customer"><strong><%= source.customer.name %></strong></div>
+      <%- include('order-delivery-fields') %>
+      <dl class="sales-totals">
+        <div class="sales-grand-total"><dt>Tổng báo giá</dt><dd data-order-total><%= formatVnd(source.quotes[0].total) %></dd></div>
+      </dl>
+      <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9">Lưu đơn nháp <span class="sales-key">F9</span></button>
+    </section>
+  </form>
+  <script type="module" src="/public/js/direct-order.js?v=5"></script>
+<% } else { %>
+  <p class="panel notice">Cần ít nhất một phiên bản báo giá, đội Sale, kho và điểm giao của khách trong phạm vi được cấp.</p>
+<% } %>
+</main></div></div></body></html>

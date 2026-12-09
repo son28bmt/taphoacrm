@@ -1,0 +1,74 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const {warehouse,warehouses,sheet,categories}=data; const counting=kind==='COUNT'; const posted=Boolean(sheet?.postedAt); %>
+<div class="section-head admin-page-head">
+  <h1><%= sheet?'Phiếu ':'Tạo phiếu ' %><%= pageTitle.toLowerCase() %></h1>
+  <% if (sheet) { %><span class="sales-status"><%= posted?'Đã ghi sổ':'Nháp' %></span><% } %>
+  <div class="actions"><a class="button secondary" href="<%= root %>">Danh sách phiếu</a></div>
+</div>
+<% if (!warehouse) { %><p class="panel muted">Chưa có kho được cấp quyền.</p><% } else { %>
+  <% if (!sheet) { %><form class="panel filter worksheet-warehouse-filter" method="get" action="<%= root %>/moi">
+    <% if (data.seedSkuId) { %><input type="hidden" name="skuId" value="<%= data.seedSkuId %>"><% } %>
+    <label>Chi nhánh · <%= counting?'Kho kiểm kê':'Kho điều chỉnh' %> <select name="warehouseId">
+      <% for (const row of warehouses) { %><option value="<%= row.id %>" <%= row.id===warehouse.id?'selected':'' %>><%= row.branch.name %> · <%= row.name %></option><% } %>
+    </select></label><button class="secondary">Chọn kho</button>
+  </form><% } %>
+  <% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+  <% if (posted) { %>
+    <section class="panel stack">
+      <h2><%= warehouse.branch.name %> · <%= warehouse.name %></h2>
+      <p>Ghi sổ bởi <%= sheet.postedBy.name %> · <%= formatDate(sheet.postedAt) %> · <%= sheet.reason %></p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Mặt hàng</th><th>ĐVT</th><th><%= counting?'Tồn sổ':'Nghiệp vụ' %></th><th class="numeric"><%= counting?'Thực đếm':'Số lượng' %></th><% if (counting) { %><th class="numeric">Chênh lệch</th><% } %><th>Ghi chú</th></tr></thead>
+        <tbody><% for (const line of lines) { %><tr>
+          <td><strong><%= line.name %></strong><div class="muted"><%= line.code %></div></td><td><%= orderUnits[line.baseUnit] %></td>
+          <td><%= counting?line.expected:adjustmentTypes[line.type] %></td><td class="numeric"><%= line.quantity %></td>
+          <% if (counting) { %><td class="numeric"><%= Number(line.delta)>0?'+':'' %><%= line.delta %></td><% } %>
+          <td><%= line.note||'—' %></td>
+        </tr><% } %></tbody>
+      </table></div>
+      <p><a class="inline-link" href="/quan-tri/van-hanh/kho/so-bien-dong?warehouseId=<%= warehouse.id %>">Mở sổ biến động kho</a></p>
+    </section>
+  <% } else { %>
+    <form class="sales-composer" method="post" action="<%= root %>/<%= sheet?.id||'moi' %>" data-stock-worksheet
+      data-kind="<%= kind %>" data-limit="<%= maxLines %>" data-units="<%= JSON.stringify(orderUnits) %>"
+      data-lines="<%= JSON.stringify(lines) %>" data-lookup="<%= root %>/mat-hang">
+      <input type="hidden" name="warehouseId" value="<%= warehouse.id %>">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <input type="hidden" name="requestKey" value="<%= requestKey %>">
+      <input type="hidden" name="revision" value="<%= sheet?.revision??0 %>">
+      <input type="hidden" name="lines">
+      <section class="panel stack sales-items">
+        <div class="section-head"><h2>Mặt hàng trên phiếu</h2><strong class="muted" data-sheet-count>0 SKU</strong></div>
+        <%- include('sku-picker',{categories,shortcut:false}) %>
+        <p class="muted sales-search-status" data-sheet-message role="status"></p>
+        <p class="sales-empty muted" data-sheet-empty>Chọn mặt hàng để bắt đầu.</p>
+        <ul class="worksheet-lines" data-sheet-lines aria-label="Mặt hàng trên phiếu"></ul>
+        <template data-sheet-template>
+          <li class="worksheet-line">
+            <div class="section-head"><div><strong data-name></strong><div class="muted" data-code></div></div>
+              <button type="button" class="secondary" data-remove>Bỏ</button></div>
+            <div class="worksheet-fields">
+              <% if (counting) { %><p>Tồn sổ <strong data-expected></strong></p><% } else { %>
+              <label>Nghiệp vụ <select data-type><% for (const [type,label] of Object.entries(adjustmentTypes)) { %><option value="<%= type %>"><%= label %></option><% } %></select></label><% } %>
+              <label><%= counting?'Thực đếm':'Số lượng' %> <input data-quantity inputmode="decimal" maxlength="16" <%= counting?'':'required' %>></label>
+              <% if (counting) { %><p>Chênh lệch <strong data-delta>—</strong></p><% } %>
+              <label class="worksheet-note">Ghi chú <input data-note maxlength="250"></label>
+            </div>
+          </li>
+        </template>
+      </section>
+      <section class="panel stack sales-summary">
+        <h2>Thông tin phiếu</h2><strong><%= warehouse.branch.name %> · <%= warehouse.name %></strong>
+        <label><%= counting?'Ghi chú phiếu':'Lý do hoặc mã chứng từ' %> <textarea name="reason" rows="2" maxlength="300" <%= counting?'':'minlength=3 required' %>><%= reason %></textarea></label>
+        <% if (counting) { %><p class="muted">Nhập số thực đếm theo đơn vị cơ sở, gồm cả hàng cách ly còn trong kho.</p>
+        <p class="muted" data-sheet-summary>0 khớp · 0 thừa · 0 thiếu</p><% } %>
+        <div class="actions">
+          <button type="submit" name="intent" value="draft" class="secondary" disabled>Lưu nháp</button>
+          <button type="submit" name="intent" value="post" disabled><%= counting?'Cân bằng kho':'Ghi phiếu điều chỉnh' %></button>
+        </div>
+      </section>
+    </form>
+    <script type="module" src="/public/js/stock-worksheet.js?v=2"></script>
+  <% } %>
+<% } %>
+</main></div></div></body></html>

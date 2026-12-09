@@ -1,0 +1,50 @@
+<%- include('../../partials/admin-header') %>
+<% const root='/quan-tri/van-hanh/chuyen'; %>
+<% if (data.choices.warehouses.length) { %>
+  <details class="panel task-panel">
+    <summary>Lập chuyến</summary>
+    <% if (data.choices.vehicles.length && data.choices.drivers.length) { %>
+      <form class="stack" method="post" action="<%= root %>">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="form-grid">
+          <% if (data.choices.routes.length) { %>
+            <label>Tuyến có sẵn <select name="routeId"><option value="">Nhập tuyến thủ công</option>
+              <% for (const route of data.choices.routes) { %><option value="<%= route.id %>"><%= route.zone.branch.name %> · <%= route.zone.name %> · <%= route.name %></option><% } %>
+            </select></label>
+          <% } %>
+          <label>Tên tuyến thủ công <input name="routeName" maxlength="120" <%= data.choices.routes.length?'':'required' %>></label>
+          <label>Kho <select name="warehouseId"><% for (const entry of data.choices.warehouses) { %>
+            <option value="<%= entry.id %>"><%= entry.branch.name %> · <%= entry.name %></option><% } %></select></label>
+          <label>Ngày giao <input type="date" name="day" min="<%= data.today %>" value="<%= data.today %>" required></label>
+          <label>Ca giao <select name="shift"><% for (const [id,label] of Object.entries(tripShifts)) { %>
+            <option value="<%= id %>"><%= label %></option><% } %></select></label>
+          <label>Xe <select name="vehicleId"><% for (const entry of data.choices.vehicles) { %>
+            <option value="<%= entry.id %>"><%= entry.plate %> · <%= entry.branch.name %></option><% } %></select></label>
+          <label>Tài xế <select name="driverId"><% for (const entry of data.choices.drivers) { %>
+            <option value="<%= entry.id %>"><%= entry.name %> · <%= entry.email %></option><% } %></select></label>
+        </div>
+        <div><button type="submit">Tạo chuyến nháp</button></div>
+      </form>
+    <% } else { %><p class="muted">Cần có xe và tài xế của chi nhánh để lập chuyến.</p><% } %>
+  </details>
+<% } %>
+<section class="panel stack">
+  <h2>Danh sách chuyến</h2>
+  <form class="filter" method="get" action="<%= root %>">
+    <label>Ngày giao <input type="date" name="day" value="<%= data.day %>"></label>
+    <% if (actor.roleCode==='ADMIN') { %><label>Tài xế <select name="driverId"><option value="">Tất cả tài xế</option>
+      <% for (const driver of data.staff) { %><option value="<%= driver.id %>" <%= data.driverId===driver.id?'selected':'' %>><%= driver.name %><%= driver.active?'':' (đã khóa)' %></option><% } %>
+    </select></label><% } %>
+    <button class="secondary" type="submit">Lọc</button><a class="inline-link" href="<%= root %>">Xóa bộ lọc</a>
+  </form>
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Tuyến giao</th><th>Ngày và ca</th><th>Xe</th><th>Tài xế</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const trip of data.rows) { %><tr>
+      <td><a class="inline-link" href="<%= root %>/<%= trip.id %>"><%= trip.routeName %></a><div class="muted"><%= trip.warehouse.name %></div></td>
+      <td><%= trip.day.toISOString().slice(0,10).split('-').reverse().join('/') %> · <%= tripShifts[trip.shift] %></td>
+      <td><%= trip.vehicle.plate %></td><td><%= trip.driver.name %></td><td><%= tripStatuses[trip.status] %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có chuyến phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

@@ -1,0 +1,294 @@
+<%- include('../../partials/admin-header') %>
+<% const base='/quan-tri/van-hanh/don-ban/'+order.id; %>
+<% const payment=order.submissions[0]?.prepayment; %>
+<% const pricing=order.submissions[0]?.priceReview; %>
+<p><a class="inline-link" href="/quan-tri/van-hanh/don-ban">Danh sách đơn bán</a></p>
+<section class="panel stack">
+  <h2 class="wrap-anywhere">ĐB-<%= order.id %></h2>
+  <dl class="facts">
+    <dt>Trạng thái</dt><dd><%= orderStatuses[order.status] %></dd>
+    <dt>Khách hàng</dt><dd><%= order.customer.name %></dd>
+    <% if (order.quote) { %><dt>Báo giá nguồn</dt><dd>Phiên bản <%= order.quote.version %> · YC-<%= order.sourceId %></dd>
+    <% } else { %><dt>Nguồn đơn</dt><dd>Lập trực tiếp</dd><% } %>
+    <dt>Kho xuất</dt><dd><%= order.branch.name %> · <%= order.warehouse.name %></dd>
+    <dt>Điểm giao</dt><dd><%= order.destination.name %> · <%= order.destination.address %></dd>
+    <dt>Người nhận</dt><dd><%= order.destination.contactName %> · <%= order.destination.phone %></dd>
+    <dt>Ngày giao</dt><dd><%= order.deliveryOn.toISOString().slice(0,10).split('-').reverse().join('/') %><%= order.destination.window?' · '+order.destination.window:'' %></dd>
+    <dt>Thanh toán</dt><dd><%= orderPayments[order.payment] %></dd>
+    <% if (order.payment==='PREPAID'&&order.status==='SUBMITTED') { %>
+      <dt>Xác nhận tiền</dt><dd><%= !payment?'Chờ kế toán xác nhận':payment.reversedAt?'Xác nhận đã được đảo. Cần trả sửa và gửi lại đơn.':'Đã xác nhận đủ tiền' %></dd>
+    <% } %>
+    <% if (order.cancelledAt) { %>
+      <dt>Đã hủy lúc</dt><dd><%= formatDate(order.cancelledAt) %></dd>
+      <dt>Lý do hủy</dt><dd class="prose"><%= order.cancelReason %></dd>
+    <% } %>
+    <% if (order.fulfillmentClosedAt) { %>
+      <dt>Chốt giao hàng lúc</dt><dd><%= formatDate(order.fulfillmentClosedAt) %></dd>
+      <dt>Lý do chốt</dt><dd class="prose"><%= order.fulfillmentCloseReason %></dd>
+    <% } %>
+  </dl>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Mặt hàng</th><th class="numeric">Số lượng</th><th class="numeric">Quy đổi</th><th class="numeric">Đơn giá</th><th class="numeric">Chiết khấu</th><th class="numeric">Thành tiền</th></tr></thead>
+    <tbody><% for (const line of order.lines) { %><tr>
+      <td><%= line.skuCode %> · <%= line.title %></td><td class="numeric"><%= line.quantity %> <%= orderUnits[line.unit] %></td>
+      <td class="numeric"><%= line.baseQuantity %> <%= orderUnits[line.baseUnit] %></td><td class="numeric"><%= formatVnd(line.unitPrice) %></td>
+      <td class="numeric"><%= line.discountPercent %>%</td><td class="numeric"><%= formatVnd(calculateSalesAmount(line.quantity,line.unitPrice,line.discountPercent)) %></td>
+    </tr><% } %></tbody>
+    <tfoot><tr><th colspan="5">Tổng cộng</th><td class="numeric"><strong><%= formatVnd(order.total) %></strong></td></tr></tfoot>
+  </table></div>
+</section>
+<% if (order.actions.edit||order.actions.review||order.actions.returnOrder||order.actions.confirmPrepaid||order.actions.reversePrepaid) { %>
+  <section class="panel stack" id="xu-ly-don">
+    <h2>Xử lý đơn</h2>
+    <% if (order.payment==='PREPAID'&&payment&&!payment.reversedAt&&order.status==='SUBMITTED') { %>
+      <p class="notice"><strong>Đã nhận đủ <%= formatVnd(payment.amount) %>.</strong> <%= order.actions.review?'Bước tiếp theo là duyệt đơn.':'Đơn đang chờ người có quyền duyệt.' %></p>
+    <% } %>
+    <% if (order.actions.submit) { %>
+      <form method="post" action="<%= base %>/gui-duyet">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <button type="submit">Gửi duyệt</button>
+      </form>
+    <% } else if (order.actions.edit) { %>
+      <p class="notice"><%= order.payment==='CREDIT'?'Đơn công nợ cần hạn mức cho khách tại chi nhánh và tổng tiền lớn hơn 0.':!order.branch.allowPrepaid?'Chi nhánh chưa bật nhận đơn trả trước.':'Đơn trả trước cần có tổng tiền lớn hơn 0.' %></p>
+    <% } %>
+    <% if (order.actions.confirmPrepaid) { %>
+      <form class="stack" method="post" action="<%= base %>/xac-nhan-tien">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <p>Số tiền cần xác nhận <strong><%= formatVnd(order.total) %></strong></p>
+        <div class="form-grid">
+          <label>Số tiền thực nhận (đồng) <input name="amount" inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" required></label>
+          <label>Mã chứng từ <input name="reference" maxlength="120" required></label>
+        </div>
+        <div><button type="submit">Xác nhận đủ tiền</button></div>
+      </form>
+    <% } %>
+    <% if (order.actions.review||order.actions.returnOrder) { %>
+      <form class="stack" method="post" action="<%= base %>/<%= order.actions.review?'duyet':'tra-sua' %>">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <% if (!(order.actions.review&&!order.actions.returnOrder)) { %>
+          <label><%= order.actions.review?'Ghi chú quyết định':'Lý do trả sửa' %> <textarea name="reason" maxlength="500" rows="2" <%= order.actions.review?'':'required' %>></textarea></label>
+        <% } %>
+        <div class="actions">
+          <% if (order.actions.review) { %><button type="submit">Duyệt đơn</button><% } %>
+          <% if (order.actions.returnOrder) { %><button type="submit" class="secondary" formaction="<%= base %>/tra-sua">Trả sửa</button><% } %>
+          <% if (order.actions.returnOrder) { %><button type="submit" class="danger" formaction="<%= base %>/tu-choi">Từ chối đơn</button><% } %>
+        </div>
+        <% if (order.actions.review&&!order.actions.returnOrder) { %>
+          <details><summary>Thêm ghi chú duyệt (tùy chọn)</summary>
+            <label>Ghi chú duyệt <textarea name="reason" maxlength="500" rows="2"></textarea></label>
+          </details>
+        <% } %>
+      </form>
+    <% } %>
+    <% if (order.actions.reversePrepaid) { %>
+      <details class="task-panel">
+        <summary>Sửa xác nhận tiền bị ghi nhầm</summary>
+        <form class="stack" method="post" action="<%= base %>/dao-xac-nhan-tien"
+          data-confirm="Hủy xác nhận đã nhận tiền cho đơn này? Đơn cần được xử lý lại trước khi duyệt.">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>">
+          <input type="hidden" name="revision" value="<%= order.revision %>">
+          <label>Lý do hủy xác nhận <textarea name="reason" minlength="3" maxlength="500" rows="2" required></textarea></label>
+          <div><button class="danger" type="submit">Hủy xác nhận tiền</button></div>
+        </form>
+      </details>
+    <% } %>
+  </section>
+<% } %>
+<% if (pricing) { %>
+  <section class="panel stack" id="duyet-gia">
+    <h2>Giá ngoại lệ · Phiên bản <%= order.submissions[0].version %></h2>
+    <dl class="facts">
+      <dt>Ngưỡng khi gửi duyệt</dt><dd><%= pricing.threshold %>%</dd>
+      <dt>Nhóm khách</dt><dd><%= priceGroups[pricing.priceGroup] %></dd>
+      <dt>Kết quả</dt><dd><%= pricing.approved===true?'Đã duyệt giá':pricing.approved===false?'Đã trả sửa giá':order.status==='SUBMITTED'?'Chờ duyệt giá':'Đã dừng duyệt' %></dd>
+      <% if (pricing.decidedBy) { %>
+        <dt>Người xử lý</dt><dd><%= pricing.decidedBy.name %> · <%= formatDate(pricing.decidedAt) %></dd>
+        <dt>Lý do</dt><dd class="prose"><%= pricing.reason %></dd>
+      <% } %>
+    </dl>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mặt hàng</th><th class="numeric">Đơn giá bán</th><th class="numeric">Giá danh mục</th><th>Lý do cần duyệt</th></tr></thead>
+      <tbody><% for (const line of pricing.exceptions) { %><tr>
+        <td><%= line.sku %> · <%= line.title %></td>
+        <td class="numeric"><%= formatVnd(line.unitPrice) %> / <%= orderUnits[line.unit] %> · CK <%= line.discount %>%</td>
+        <td class="numeric"><%= line.reference?formatVnd(line.reference.amount)+' / '+orderUnits[line.reference.unit]:'Chưa có giá tham chiếu' %></td>
+        <td><%= [line.discountExceeded?'Chiết khấu vượt ngưỡng':null,line.belowFloor?'Giá thực bán dưới ngưỡng':null,
+          !line.reference?'Thiếu giá hoặc quy đổi danh mục':null].filter(Boolean).join(' · ') %></td>
+      </tr><% } %></tbody>
+    </table></div>
+    <% if (order.actions.reviewPrice) { %>
+      <form class="stack" method="post" action="<%= base %>/duyet-gia">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <label>Lý do quyết định <textarea name="reason" minlength="3" maxlength="500" rows="2" required></textarea></label>
+        <div class="actions"><button type="submit">Duyệt giá ngoại lệ</button>
+          <button class="secondary" type="submit" formaction="<%= base %>/tra-sua-gia">Trả sửa giá</button></div>
+      </form>
+    <% } %>
+  </section>
+<% } %>
+<% if (order.credit) { const credit=order.credit; const charge=credit.commitment; %>
+  <section class="panel stack" id="cong-no">
+    <h2>Công nợ</h2>
+    <dl class="facts">
+      <dt>Hạn mức khách tại chi nhánh</dt><dd><%= formatVnd(credit.limit) %></dd>
+      <dt>Hạn mức còn lại</dt><dd><%= formatVnd(credit.available) %></dd>
+      <% if (charge) { %>
+        <dt>Số tiền duyệt theo phiên bản</dt><dd><%= formatVnd(charge.amount) %></dd>
+        <% if (charge.releasedAt) { %>
+          <dt>Hoàn hạn mức lúc</dt><dd><%= formatDate(charge.releasedAt) %></dd>
+        <% } else { %>
+          <dt>Giá trị đã giao</dt><dd><%= formatVnd(credit.delivered) %></dd>
+          <dt>Đã thu</dt><dd><%= formatVnd(credit.paid) %></dd>
+          <dt>Còn phải thu từ hàng đã giao</dt><dd><%= formatVnd(credit.receivable) %></dd>
+          <dt>Đang chiếm hạn mức</dt><dd><%= formatVnd(charge.balance) %></dd>
+          <% if (charge.reconciledAt) { %><dt>Chốt công nợ lúc</dt><dd><%= formatDate(charge.reconciledAt) %></dd><% } %>
+        <% } %>
+      <% } %>
+    </dl>
+    <% if (order.actions.closeCredit) { %>
+      <form class="stack" method="post" action="<%= base %>/dung-giao-phan-con-lai">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <p>Thao tác này giải phóng hàng còn giữ cho đơn. Kế toán sẽ chốt công nợ theo số đã giao.</p>
+        <label>Lý do dừng giao <textarea name="reason" minlength="3" maxlength="500" rows="2" required></textarea></label>
+        <div><button class="secondary" type="submit">Dừng giao phần còn lại</button></div>
+      </form>
+    <% } %>
+    <% if (order.actions.receiveCredit) { %>
+      <form class="filter" method="post" action="<%= base %>/thu-cong-no">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <label>Số tiền thực thu (đồng) <input name="amount" inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" required></label>
+        <label>Mã chứng từ <input name="reference" maxlength="120" required></label>
+        <button type="submit">Ghi nhận thu công nợ</button>
+      </form>
+    <% } %>
+    <% if (order.actions.reconcileCredit) { %>
+      <form method="post" action="<%= base %>/chot-cong-no">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <button class="secondary" type="submit">Chốt công nợ theo lượng đã giao</button>
+      </form>
+    <% } %>
+    <% if (charge?.receipts.length) { %>
+      <h3>Lịch sử thu</h3>
+      <ul class="wrap-anywhere"><% for (const receipt of charge.receipts) { %>
+        <li><%= formatVnd(receipt.amount) %> · <%= receipt.reference %> · <%= receipt.accountant.name %> · <%= formatDate(receipt.createdAt) %></li>
+      <% } %></ul>
+    <% } %>
+  </section>
+<% } %>
+<% if (order.actions.amend) { %>
+  <details class="panel">
+    <summary>Sửa nội dung đơn</summary>
+    <form class="stack" method="post" action="<%= base %>/sua">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <input type="hidden" name="revision" value="<%= order.revision %>">
+      <% if (order.status==='APPROVED') { %><p class="notice">Lưu thay đổi sẽ đưa đơn về nháp, giải phóng hàng đang giữ và bỏ đơn khỏi chuyến. Hãy gửi duyệt lại sau khi sửa.</p><% } %>
+      <div class="form-grid">
+        <label>Ngày giao <input type="date" name="deliveryOn" min="<%= today %>" value="<%= order.deliveryOn.toISOString().slice(0,10) %>" required></label>
+        <label>Thanh toán <select name="payment"><% for (const [value,label] of Object.entries(orderPayments)) { %>
+          <option value="<%= value %>" <%= value===order.payment?'selected':'' %>><%= label %></option><% } %></select></label>
+      </div>
+      <% for (const line of order.lines) { %><fieldset class="panel stack">
+        <legend><%= line.skuCode %> · <%= line.title %></legend>
+        <div class="form-grid">
+          <label>Số lượng (<%= orderUnits[line.unit] %>) <input type="number" name="qty_<%= line.id %>" min="1" max="1000000" step="1" value="<%= line.quantity %>" required></label>
+          <label>Đơn giá (đ) <input type="number" name="price_<%= line.id %>" min="0" max="100000000" step="1" value="<%= line.unitPrice %>" required></label>
+          <label>Chiết khấu (%) <input type="number" name="discount_<%= line.id %>" min="0" max="100" step="0.01" value="<%= line.discountPercent %>" required></label>
+        </div>
+      </fieldset><% } %>
+      <label>Lý do thay đổi <textarea name="reason" maxlength="500" minlength="3" rows="2" required></textarea></label>
+      <div><button type="submit">Lưu nội dung đơn</button></div>
+    </form>
+  </details>
+<% } %>
+<% if (order.actions.cancel) { %>
+  <details class="panel">
+    <summary>Hủy đơn</summary>
+    <form class="stack" method="post" action="<%= base %>/huy" data-confirm="Hủy đơn này và giải phóng hàng đang giữ?">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <input type="hidden" name="revision" value="<%= order.revision %>">
+      <label>Lý do hủy <textarea name="reason" maxlength="500" minlength="3" rows="2" required></textarea></label>
+      <div><button class="danger" type="submit">Hủy đơn và giải phóng hàng</button></div>
+    </form>
+  </details>
+<% } %>
+<% if (order.actions.requestRefund||payment?.refundRequestedAt||order.refundDelivery) { const issued=order.lines.some(line=>line.issuedQuantity.gt(0)); %>
+  <section class="panel stack" id="hoan-tien">
+    <h2>Hoàn tiền trả trước</h2>
+    <% if (payment.refundRequestedAt) { %>
+      <dl class="facts">
+        <% if (issued) { %><dt>Tiền hàng đã giao</dt><dd><%= formatVnd(payment.amount.minus(payment.refundAmount ?? payment.amount)) %></dd><% } %>
+        <dt>Số tiền hoàn</dt><dd><%= formatVnd(payment.refundAmount ?? payment.amount) %></dd>
+        <dt>Người yêu cầu</dt><dd><%= payment.refundRequestedBy.name %> · <%= formatDate(payment.refundRequestedAt) %></dd>
+        <dt>Lý do</dt><dd class="prose"><%= payment.refundReason %></dd>
+        <% if (payment.refundReference) { %>
+          <dt>Chứng từ hoàn tiền</dt><dd class="wrap-anywhere"><%= payment.refundReference %></dd>
+          <dt>Người xác nhận</dt><dd><%= payment.reversedBy.name %> · <%= formatDate(payment.reversedAt) %></dd>
+        <% } %>
+      </dl>
+    <% } %>
+    <% if (order.refundDelivery&&!order.refundDelivery.ready) { %>
+      <p>Chờ xác nhận hết số hàng đã xuất và nhận hết hàng hoàn.</p>
+    <% } else if (order.refundDelivery&&!order.actions.requestRefund) { %>
+      <p>Đơn đã giao đủ giá trị trả trước.</p>
+    <% } %>
+    <% if (order.actions.requestRefund) { %>
+      <form class="stack" method="post" action="<%= base %>/yeu-cau-hoan-tien">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <p>Gửi yêu cầu sẽ dừng xuất kho, giải phóng hàng đang giữ và gỡ phần chưa xuất khỏi chuyến.</p>
+        <% if (order.refundDelivery) { %><p>Số tiền cần hoàn <strong><%= formatVnd(payment.amount.minus(order.refundDelivery.delivered)) %></strong></p><% } %>
+        <label>Lý do yêu cầu hoàn tiền <textarea name="reason" minlength="3" maxlength="500" rows="2" required></textarea></label>
+        <div><button class="secondary" type="submit">Yêu cầu hoàn tiền</button></div>
+      </form>
+    <% } %>
+    <% if (order.actions.confirmRefund) { %>
+      <form class="stack" method="post" action="<%= base %>/xac-nhan-hoan-tien">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <p>Ghi nhận sau khi đã hoàn đủ số tiền trên cho khách. <%= issued?'Xác nhận sẽ chốt giao hàng.':'Xác nhận sẽ hủy đơn.' %></p>
+        <div class="form-grid">
+          <label>Số tiền đã hoàn (đồng) <input name="amount" inputmode="numeric" pattern="[1-9][0-9]{0,15}" maxlength="16" required></label>
+          <label>Mã chứng từ hoàn tiền <input name="reference" maxlength="120" required></label>
+        </div>
+        <div><button type="submit"><%= issued?'Xác nhận hoàn tiền và chốt giao hàng':'Xác nhận hoàn tiền và hủy đơn' %></button></div>
+      </form>
+    <% } %>
+    <% if (order.actions.withdrawRefund) { %>
+      <form class="stack" method="post" action="<%= base %>/rut-yeu-cau-hoan-tien">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="revision" value="<%= order.revision %>">
+        <p>Chỉ mở lại đơn khi chưa chuyển tiền hoàn cho khách. Kho cần giữ hàng lại nếu tiếp tục giao.</p>
+        <label>Lý do rút yêu cầu <textarea name="reason" minlength="3" maxlength="500" rows="2" required></textarea></label>
+        <div><button class="secondary" type="submit">Ghi nhận chưa hoàn tiền và mở lại đơn</button></div>
+      </form>
+    <% } %>
+  </section>
+<% } %>
+<% if (order.submissions.length) { %>
+  <section class="panel stack">
+    <h2>Lịch sử duyệt</h2>
+    <ul class="timeline"><% for (const item of order.submissions) { %><li>
+      <strong>Phiên bản <%= item.version %> · <%= orderStatuses[item.status] %></strong>
+      <p><%= item.submittedBy.name %> gửi lúc <%= formatDate(item.submittedAt) %></p>
+      <% if (item.priceReview?.decidedBy) { const review=item.priceReview; %>
+        <p class="prose"><%= review.decidedBy.name %> <%= review.approved?'duyệt giá':'trả sửa giá' %> lúc <%= formatDate(review.decidedAt) %> · <%= review.reason %></p>
+      <% } %>
+      <% if (item.prepayment) { const record=item.prepayment; %>
+        <p class="wrap-anywhere"><%= record.accountant.name %> xác nhận <%= formatVnd(record.amount) %> · <%= record.reference %> · <%= formatDate(record.confirmedAt) %></p>
+        <% if (record.reversedAt) { %>
+          <p class="prose"><%= record.reversedBy.name %> <%= record.refundReference?'xác nhận hoàn tiền':'đảo xác nhận' %> lúc <%= formatDate(record.reversedAt) %> · <%= record.refundReference||record.reversalNote %></p>
+        <% } %>
+      <% } %>
+      <% if (item.decidedBy) { %><p><%= item.decidedBy.name %> xử lý lúc <%= formatDate(item.decidedAt) %></p><% } %>
+      <% if (item.reason) { %><p class="prose"><%= item.reason %></p><% } %>
+    </li><% } %></ul>
+  </section>
+<% } %>
+</main></div></div></body></html>

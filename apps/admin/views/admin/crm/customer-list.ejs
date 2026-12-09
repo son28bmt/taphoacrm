@@ -1,0 +1,26 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <span class="muted"><%= items.length %> khách trên trang</span>
+</div>
+<form method="get" class="panel filter">
+  <label>Tên, số điện thoại hoặc mã khách <input name="q" value="<%= q || '' %>" maxlength="120"></label>
+  <% if (zones.length) { %><label>Khu vực <select name="zoneId"><option value="">Tất cả</option>
+    <% for (const zone of zones) { %><option value="<%= zone.id %>" <%= zone.id===zoneId?'selected':'' %>><%= zone.branch.name %> · <%= zone.name %></option><% } %>
+  </select></label><% } %>
+  <button type="submit">Tìm</button><a class="button secondary" href="/quan-tri/khach-hang">Xóa tìm kiếm</a>
+</form>
+<section class="panel stack">
+  <% if (items.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Khách hàng</th><th>Điện thoại</th><th>Email</th><th>Khu vực</th><th>Người phụ trách</th><th class="numeric">Số yêu cầu</th><th>Ngày tạo</th></tr></thead>
+      <tbody><% for (const item of items) { %><tr>
+        <td><a class="inline-link" href="/quan-tri/khach-hang/<%= item.id %>"><%= item.name %></a><div class="muted wrap-anywhere">KH-<%= item.id %></div></td>
+        <td><%= item.phone %></td><td><%= item.email || '—' %></td><td><%= item.zone?.name||'—' %></td>
+        <td><%= item.owner?.name||'—' %></td><td class="numeric"><%= item._count.requests %></td><td><%= formatDate(item.createdAt) %></td>
+      </tr><% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Không có khách hàng phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

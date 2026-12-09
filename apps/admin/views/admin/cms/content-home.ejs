@@ -1,0 +1,13 @@
+<%- include('../../partials/admin-header') %>
+<div class="admin-grid">
+  <% for (const [heading,keys] of websiteContentGroups) { %>
+    <section class="panel stack">
+      <h2><%= heading %></h2>
+      <div class="cms-section-links">
+        <% for (const key of keys) { %><a class="button secondary" href="<%= contentSectionPath(key) %>"><%= contentSections[key].label %></a><% } %>
+      </div>
+    </section>
+  <% } %>
+</div>
+<a class="inline-link" href="<%= contentSectionPath('PRODUCT') %>">Danh sách sản phẩm</a>
+</main></div></div></body></html>

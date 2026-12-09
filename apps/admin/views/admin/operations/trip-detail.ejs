@@ -1,0 +1,157 @@
+<%- include('../../partials/admin-header') %>
+<% const {trip,canEdit,canDeliver,candidates,choices,cargo,suggestedZone,allZones}=data;
+   const root='/quan-tri/van-hanh/chuyen'; const base=root+'/'+trip.id;
+   const issued=trip.stops.some(stop=>stop.lines.some(line=>line.issued.gt(0))); %>
+<p><a class="inline-link" href="<%= root %>">Danh sách chuyến</a></p>
+<section class="panel stack">
+  <dl class="facts">
+    <dt>Kho</dt><dd><%= trip.warehouse.name %></dd>
+    <% if (trip.route) { %><dt>Khu vực giao</dt><dd><%= trip.route.zone.name %></dd><% } %>
+    <dt>Lịch giao</dt><dd><%= trip.day.toISOString().slice(0,10).split('-').reverse().join('/') %> · <%= tripShifts[trip.shift] %></dd>
+    <dt>Xe</dt><dd><%= trip.vehicle.plate %> · <%= trip.vehicle.name %></dd>
+    <dt>Tài xế</dt><dd><%= trip.driver.name %></dd>
+    <dt>Trạng thái</dt><dd><%= tripStatuses[trip.status] %></dd>
+  </dl>
+  <% if (trip.stops.length) { %>
+    <div class="actions">
+      <% if (canEdit) { %><a class="button secondary" href="<%= base %>/in/bang-ke">In bảng kê hàng</a><% } %>
+      <a class="button secondary" href="<%= base %>/in/diem-giao">In danh sách điểm giao</a>
+    </div>
+  <% } %>
+  <% if (canEdit && trip.status!=='HANDED_OFF' && !issued) { %>
+    <details><summary>Đổi xe hoặc tài xế</summary>
+      <form class="filter" method="post" action="<%= base %>/phan-xe">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
+        <label>Xe <select name="vehicleId"><% for (const row of choices.vehicles) { %><option value="<%= row.id %>" <%= row.id===trip.vehicleId?'selected':'' %>><%= row.plate %></option><% } %></select></label>
+        <label>Tài xế <select name="driverId"><% for (const row of choices.drivers) { %><option value="<%= row.id %>" <%= row.id===trip.driverId?'selected':'' %>><%= row.name %> · <%= row.email %></option><% } %></select></label>
+        <button type="submit">Lưu phân công</button>
+      </form>
+    </details>
+  <% } %>
+  <% if (canEdit && trip.status!=='HANDED_OFF' && trip.stops.length) { %>
+    <form class="actions" method="post" action="<%= base %>/<%= trip.status==='DRAFT'?'chot':'ban-giao' %>">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
+      <% if (trip.status==='DRAFT') { %><button type="submit">Chốt chuyến</button><% } %>
+      <% if (trip.status==='READY' && trip.stops.every(stop=>stop.lines.every(line=>line.issued.eq(line.quantity)))) { %><button type="submit">Xác nhận bàn giao chuyến</button><% } %>
+      <% if (trip.status==='READY' && !issued) { %><button class="secondary" type="submit" formaction="<%= base %>/mo-lai">Mở lại chuyến nháp</button><% } %>
+    </form>
+  <% } %>
+</section>
+<section class="panel stack">
+  <h2>Bảng kê theo xe</h2>
+  <% if (cargo.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>SKU</th><th>Mặt hàng</th><th>Đơn vị</th><th class="numeric">Dự kiến</th><th class="numeric">Đã lên xe</th></tr></thead>
+    <tbody><% for (const row of cargo) { %><tr><td><%= row.skuCode %></td><td><%= row.title %></td>
+      <td><%= orderUnits[row.baseUnit] %></td><td class="numeric"><%= row.quantity %></td><td class="numeric"><%= row.issued %></td></tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Chưa có hàng xếp chuyến.</p><% } %>
+</section>
+<section class="panel stack">
+  <h2>Điểm giao</h2>
+  <% for (const stop of trip.stops) { %>
+    <article class="panel stack" id="diem-<%= stop.id %>">
+      <h3><%= stop.position %>. <%= stop.order.destination.name %></h3>
+      <% if (stop.retryOf) { %><p>Giao lại từ <a class="inline-link" href="<%= root %>/<%= stop.retryOf.stop.trip.id %>#diem-<%= stop.retryOf.stop.id %>"><%= stop.retryOf.stop.trip.routeName %></a></p><% } %>
+      <p><%= stop.order.destination.address %> · <%= stop.order.destination.contactName %> ·
+        <a class="inline-link" href="tel:<%= stop.order.destination.phone %>"><%= stop.order.destination.phone %></a><%= stop.order.destination.window?' · '+stop.order.destination.window:'' %></p>
+      <ul><% for (const line of stop.lines) { const result=stop.result?.lines.find(item=>item.orderLineId===line.orderLineId); %>
+        <li><%= line.orderLine.skuCode %> · <%= line.orderLine.title %> · <%= line.issued %>/<%= line.quantity %> <%= orderUnits[line.orderLine.baseUnit] %> lên xe
+          <% if (result) { %> · Giao <%= result.delivered %> · Chờ nhập hoàn <%= result.pendingReturn.minus(result.received) %><% } %>
+        </li><% } %></ul>
+      <% if (stop.result) { %>
+        <p><strong><%= deliveryOutcomes[stop.result.outcome] %></strong> · <%= formatDate(stop.result.createdAt) %></p>
+        <p>Tiền tài xế khai thu <strong><%= formatVnd(stop.result.declaredCod) %></strong></p>
+        <% if (stop.result.reason) { %><p class="prose"><%= stop.result.reason %></p><% } %>
+        <% if (stop.result.reference) { %><p>Tham chiếu <%= stop.result.reference %></p><% } %>
+        <% if (stop.result.evidence) { %><p><a class="inline-link" href="<%= base %>/diem/<%= stop.id %>/chung-tu">Tải chứng từ giao hàng</a></p><% } %>
+      <% } else if (canDeliver) { %>
+        <form class="stack" method="post" enctype="multipart/form-data" action="<%= base %>/diem/<%= stop.id %>/xac-nhan">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="requestKey" value="<%= keys[stop.id] %>">
+          <% for (const line of stop.lines) { %>
+            <label>Giao thực tế <%= line.orderLine.skuCode %> (<%= orderUnits[line.orderLine.baseUnit] %>)
+              <input type="number" min="0" max="<%= line.issued %>" step="0.001" name="qty_<%= line.orderLineId %>" required>
+            </label>
+          <% } %>
+          <% if (stop.order.payment==='COD') { %>
+            <label>Tiền thực thu (đ) <input name="declaredCod" type="text" inputmode="numeric" maxlength="16" pattern="[0-9]+" required></label>
+          <% } else { %><input type="hidden" name="declaredCod" value="0"><% } %>
+          <label>Lý do nếu giao thiếu hoặc thất bại <textarea name="reason" maxlength="300" rows="2"></textarea></label>
+          <label>Mã chứng từ giao (tùy chọn) <input name="reference" maxlength="120"></label>
+          <label>Ảnh hoặc PDF giao nhận (tối đa 2 MB) <input name="evidence" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+          <div><button type="submit">Xác nhận kết quả giao</button></div>
+        </form>
+      <% } %>
+      <% if (stop.result&&canEdit&&stop.order.status==='APPROVED'&&stop.order.lines.some(line=>line.issuedQuantity.lt(line.baseQuantity.plus(line.retryQuantity)))) { %>
+        <details><summary>Hẹn giao phần chưa xuất</summary>
+          <form class="filter" method="post" action="<%= base %>/diem/<%= stop.id %>/hen-lai">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>">
+            <input type="hidden" name="revision" value="<%= stop.order.revision %>">
+            <label>Ngày giao lại <input type="date" name="day" min="<%= today %>" value="<%= stop.order.deliveryOn.toISOString().slice(0,10) %>" required></label>
+            <label>Ca giao <select name="shift"><% for (const [key,label] of Object.entries(tripShifts)) { %>
+              <option value="<%= key %>" <%= stop.order.deliveryShift===key?'selected':'' %>><%= label %></option>
+            <% } %></select></label>
+            <label>Lý do <input name="reason" maxlength="500" minlength="3" value="<%= stop.order.deliveryRescheduleReason||'' %>" required></label>
+            <button class="secondary" type="submit">Lưu lịch giao lại</button>
+          </form>
+        </details>
+      <% } %>
+      <% if (stop.result&&canEdit&&stop.order.status==='APPROVED'&&stop.result.outcome!=='DELIVERED') { %>
+        <% if (stop.result.retryApprovedAt) { %><p>Đã chuyển hàng hoàn có thể bán về đơn để giao lại.</p>
+        <% } else if (stop.result.lines.every(line=>line.received.eq(line.pendingReturn))) { %>
+          <details><summary>Giao lại hàng đã nhập hoàn</summary>
+            <form class="filter" method="post" action="<%= base %>/diem/<%= stop.id %>/tai-xuat">
+              <input type="hidden" name="_csrf" value="<%= csrf() %>">
+              <input type="hidden" name="revision" value="<%= stop.order.revision %>">
+              <label>Ngày giao lại <input type="date" name="day" min="<%= today %>" value="<%= today %>" required></label>
+              <label>Ca giao <select name="shift"><% for (const [key,label] of Object.entries(tripShifts)) { %><option value="<%= key %>"><%= label %></option><% } %></select></label>
+              <label>Lý do <input name="reason" maxlength="500" minlength="3" required></label>
+              <button class="secondary" type="submit">Lên lịch giao lại hàng bán được</button>
+            </form>
+          </details>
+        <% } %>
+      <% } %>
+      <% if (canEdit && trip.status==='DRAFT') { %>
+        <form class="filter" method="post" action="<%= base %>/xep-thu-tu">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
+          <input type="hidden" name="stopId" value="<%= stop.id %>">
+          <label>Thứ tự <input name="position" type="number" min="1" max="1000" value="<%= stop.position %>" required></label>
+          <button type="submit" class="secondary">Lưu thứ tự</button>
+          <button type="submit" class="danger" formaction="<%= base %>/bo-diem">Bỏ điểm</button>
+        </form>
+      <% } %>
+      <% if (canEdit && trip.status==='READY' && stop.lines.some(line=>line.issued.lt(line.quantity))) { %>
+        <details><summary>Bỏ phần chưa lên xe</summary>
+          <form class="filter" method="post" action="<%= base %>/xac-nhan-thieu">
+            <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
+            <input type="hidden" name="stopId" value="<%= stop.id %>">
+            <label>Lý do để lại hàng <input name="reason" maxlength="300" required></label>
+            <button type="submit" class="secondary">Trả phần chưa xuất về đơn bán</button>
+          </form>
+        </details>
+      <% } %>
+    </article>
+  <% } %>
+  <% if (canEdit && trip.status==='DRAFT') { %>
+    <h3>Đơn đã soạn có thể xếp</h3>
+    <% if (suggestedZone) { %>
+      <p><%= allZones?'Tất cả khu vực':'Gợi ý theo khu vực '+suggestedZone.name %> ·
+        <a class="inline-link" href="<%= base %><%= allZones?'':'?allZones=1' %>"><%= allZones?'Chỉ xem cùng khu vực':'Xem mọi khu vực' %></a></p>
+    <% } %>
+    <% if (!candidates.length) { %><p class="muted">Chưa có hàng đã soạn còn trống tại kho này.</p><% } %>
+    <% for (const order of candidates) { const zone=order.deliveryPoint.zone??order.customer.zone; %>
+      <details><summary><%= order.destination.name %> · <%= order.destination.address %><%= zone?' · '+zone.name:'' %><%= order.retry?' · Giao lại từ '+order.retry.stop.trip.routeName:'' %></summary>
+        <form method="post" class="stack" action="<%= base %>/them-diem">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
+          <input type="hidden" name="orderId" value="<%= order.id %>">
+          <% if (order.retry) { %><input type="hidden" name="retryOfId" value="<%= order.retry.id %>"><% } %>
+          <% for (const line of order.lines) { const free=line.free; if (free.gt(0)) { %>
+            <label><%= line.skuCode %> · <%= line.title %> · <%= orderUnits[line.baseUnit] %> (còn <%= free %>)
+              <input type="number" name="qty_<%= line.id %>" min="0" max="<%= free %>" step="0.001" value="0">
+            </label>
+          <% }} %>
+          <div><button class="secondary" type="submit">Thêm điểm và số lượng</button></div>
+        </form>
+      </details>
+    <% } %>
+  <% } %>
+</section>
+</main></div></div></body></html>

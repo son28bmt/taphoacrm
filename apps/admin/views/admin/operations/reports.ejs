@@ -1,0 +1,46 @@
+<%- include('../../partials/admin-header') %>
+<form class="panel filter" method="get">
+  <label>Chi nhánh <select name="branchId"><option value="">Tất cả trong phạm vi</option>
+    <% for (const branch of report.branches) { %><option value="<%= branch.id %>" <%= branch.id===report.branchId?'selected':'' %>><%= branch.name %></option><% } %>
+  </select></label>
+  <label>Kho <select name="warehouseId"><option value="">Tất cả</option>
+    <% for (const warehouse of report.warehouses) { %><option value="<%= warehouse.id %>" <%= warehouse.id===report.warehouseId?'selected':'' %>><%= warehouse.branch.name %> · <%= warehouse.name %></option><% } %>
+  </select></label>
+  <label>Sale <select name="saleId"><option value="">Tất cả</option>
+    <% for (const sale of report.sales) { %><option value="<%= sale.id %>" <%= sale.id===report.saleId?'selected':'' %>><%= sale.name %></option><% } %>
+  </select></label>
+  <label>Tài xế <select name="driverId"><option value="">Tất cả</option>
+    <% for (const driver of report.drivers) { %><option value="<%= driver.id %>" <%= driver.id===report.driverId?'selected':'' %>><%= driver.name %></option><% } %>
+  </select></label>
+  <label>Tên tuyến <input name="route" value="<%= report.route %>" maxlength="120"></label>
+  <label>Từ ngày <input type="date" name="from" value="<%= report.from %>"></label>
+  <label>Đến ngày <input type="date" name="to" value="<%= report.to %>"></label>
+  <button type="submit">Lọc</button>
+</form>
+<section class="panel stack">
+  <h2>Theo dõi vận hành</h2>
+  <dl class="facts">
+    <dt>Đơn chờ duyệt</dt><dd><%= report.waitingApproval %></dd>
+    <dt>Đơn đã soạn chờ xếp chuyến</dt><dd><%= report.waitingTrip %></dd>
+    <dt>Đơn đã duyệt chưa giữ đủ hàng</dt><dd><%= report.shortStock %></dd>
+    <dt>Điểm giao thất bại</dt><dd><%= report.failedStops %></dd>
+    <dt>Tỷ lệ điểm giao đủ</dt><dd><%= report.confirmed?new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:1}).format(report.delivered/report.confirmed):'—' %> (<%= report.delivered %>/<%= report.confirmed %> điểm đã xác nhận)</dd>
+    <dt>Chuyến thu hộ chưa đối soát</dt><dd><%= report.unchecked %></dd>
+    <dt>Tiền tài xế đã khai trên chuyến chưa đối soát</dt><dd><%= formatVnd(report.unsettledTotal) %></dd>
+  </dl>
+</section>
+<% if (report.showCredit) { %>
+  <section class="panel stack">
+    <h2>Công nợ hiện tại theo khách</h2>
+    <p class="muted">Bảng dùng bộ lọc chi nhánh. Số còn phải thu gồm dư đầu kỳ và khoản phải thu từ hàng đã giao.</p>
+    <% if (report.accounts.length) { %><div class="table-scroll"><table>
+      <thead><tr><th>Khách hàng</th><th>Chi nhánh</th><th class="numeric">Hạn mức</th><th class="numeric">Đang chiếm hạn mức</th><th class="numeric">Còn phải thu</th><th>Đầu kỳ</th></tr></thead>
+      <tbody><% for (const account of report.accounts) { %><tr><td><%= account.customer.name %></td><td><%= account.branch.name %></td>
+        <td class="numeric"><%= formatVnd(account.limitAmount) %></td><td class="numeric"><%= formatVnd(account.occupied) %></td><td class="numeric"><%= formatVnd(account.receivable) %></td>
+        <td><a class="inline-link" href="/quan-tri/van-hanh/cong-no-dau-ky/<%= account.id %>">Xem đầu kỳ</a></td>
+      </tr><% } %></tbody>
+    </table></div><% } else { %><p class="muted">Chưa có hạn mức theo khách trong phạm vi này.</p><% } %>
+    <%- include('/partials/pagination') %>
+  </section>
+<% } %>
+</main></div></div></body></html>

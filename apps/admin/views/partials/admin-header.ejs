@@ -1,0 +1,24 @@
+<%- include('/partials/head') %>
+<body class="admin"<% if (typeof navPath!=='undefined') { %> data-nav-path="<%= navPath %>"<% } %>>
+<a class="skip" href="#main">Đến nội dung</a>
+<div class="admin-layout">
+  <%- include('admin-nav') %>
+  <div class="admin-workspace">
+    <header class="admin-bar">
+      <button type="button" class="button secondary sidebar-toggle" data-sidebar aria-expanded="false" aria-controls="admin-sidebar">Menu</button>
+      <div class="admin-bar-actions">
+        <a href="<%= clientOrigin %>/" class="button secondary">Website</a>
+        <details class="admin-account">
+          <summary class="button secondary"><strong><%= actor.name %></strong></summary>
+          <div class="panel admin-account-actions">
+            <a href="/quan-tri/mat-khau" class="inline-link">Đổi mật khẩu</a>
+            <form method="post" action="/quan-tri/dang-xuat">
+              <input type="hidden" name="_csrf" value="<%= csrf() %>"><button class="secondary" type="submit">Đăng xuất</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </header>
+    <main id="main" class="admin-main stack">
+      <% if (typeof customPageHead==='undefined' || !customPageHead) { %><h1><%= pageTitle %></h1><% } %>
+      <%- include('flash') %>

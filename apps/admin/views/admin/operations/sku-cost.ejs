@@ -1,0 +1,26 @@
+<%- include('../../partials/admin-header') %>
+<p class="muted">Nhập giá vốn chuẩn theo đơn vị cơ sở. Hệ thống lưu giá vốn khi xác nhận giao hàng.</p>
+<form class="panel filter" method="get">
+  <label>Tên hoặc SKU <input name="q" value="<%= data.q %>" maxlength="100"></label>
+  <button type="submit">Tìm</button>
+  <a class="inline-link" href="/quan-tri/van-hanh/tai-chinh/loi-nhuan">Báo cáo lợi nhuận</a>
+</form>
+<section class="panel stack">
+  <% if (data.skus.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>SKU</th><th>Tên hàng</th><th>Đơn vị cơ sở</th><th>Giá vốn chuẩn (đ)</th></tr></thead>
+    <tbody><% for (const sku of data.skus) { %><tr>
+      <td><%= sku.code %></td><td><%= sku.name %><%= sku.active?'':' (đã ngừng)' %></td>
+      <td><%= orderUnits[sku.baseUnit] %></td>
+      <td><form method="post" action="<%= costRoot %>/<%= sku.id %>" class="actions sku-cost-row">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="q" value="<%= data.q %>">
+        <input type="hidden" name="page" value="<%= data.page %>">
+        <input name="baseCost" inputmode="decimal" maxlength="17" pattern="[0-9]{1,14}([.,][0-9]{1,2})?"
+          aria-label="Giá vốn <%= sku.code %> (đồng)" placeholder="Chưa có" value="<%= sku.standardCost?.baseCost??'' %>">
+        <button class="secondary" type="submit">Lưu</button>
+      </form></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Không có SKU phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

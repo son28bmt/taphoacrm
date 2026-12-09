@@ -1,0 +1,5 @@
+<% if (record.gallery.length) { %>
+  <div class="gallery" aria-label="Ảnh bổ sung">
+    <% for (const photo of record.gallery) { %><img src="/media/<%= photo.id %>" alt="<%= photo.name %>" loading="lazy"><% } %>
+  </div>
+<% } %>

@@ -1,0 +1,51 @@
+<%- include('../../partials/admin-header') %>
+<div class="actions"><a class="button secondary" href="/quan-tri/thu-vien">← Thư viện ảnh</a></div>
+<details class="panel">
+  <summary><strong>Cách lấy thông tin Cloudflare R2</strong></summary>
+  <div class="stack">
+    <ol>
+      <li>Mở Cloudflare Dashboard → <strong>Storage &amp; databases → R2 → Overview</strong>. Chọn bucket muốn dùng và sao chép tên vào ô <strong>Tên bucket</strong>.</li>
+      <li>Sao chép <strong>S3 API URL</strong> từ trang tổng quan R2 hoặc trang xác nhận tạo token vào ô <strong>Endpoint S3 API</strong>. Điền <code>auto</code> vào ô <strong>Region</strong>. Có thể để Public Development URL ở trạng thái tắt.</li>
+      <li>Trong mục <strong>API Tokens</strong> của R2, bấm <strong>Manage → Create Account API token</strong>. Chọn <strong>Object Read &amp; Write</strong> và giới hạn token vào bucket ở bước 1.</li>
+      <li>Sau khi tạo token, chép <strong>Access Key ID</strong> và <strong>Secret Access Key</strong> vào hai ô tương ứng. Cloudflare chỉ hiện khóa bí mật ở bước này, hãy lưu cặp khóa trong trình quản lý bí mật của đơn vị.</li>
+      <li>Bấm <strong>Lưu và dùng S3</strong>. CRM sẽ kiểm tra ghi, đọc và xóa tệp thử trước khi lưu cấu hình.</li>
+    </ol>
+    <p class="muted">Nếu dùng dịch vụ S3 khác, lấy endpoint HTTPS, tên bucket và region từ trang quản lý của dịch vụ đó. Cặp khóa cần có quyền ghi, đọc và xóa tệp trong bucket.</p>
+    <p><a class="inline-link" href="https://developers.cloudflare.com/r2/get-started/s3/" target="_blank" rel="noopener noreferrer">Hướng dẫn chính thức của Cloudflare</a></p>
+  </div>
+</details>
+<section class="panel stack">
+  <h2>Lưu trữ ảnh tải mới</h2>
+  <p>Đang dùng <strong><%= storage.active ? 'S3 tương thích' : 'MySQL' %></strong>.</p>
+  <% if (error) { %><p role="alert"><%= error %></p><% } %>
+  <% if (tested) { %><p role="status">Đã ghi, đọc và xóa thành công tệp kiểm tra. Để kích hoạt, nhập lại khóa nếu vừa nhập ở lần kiểm tra rồi bấm Lưu và dùng S3.</p><% } %>
+  <% if (!keyReady) { %><p role="status">Máy chủ cần cấu hình MEDIA_STORAGE_KEY trước khi kết nối S3.</p><% } %>
+  <form method="post" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <label>Endpoint S3 API
+      <input name="endpoint" type="url" maxlength="350" value="<%= storage.endpoint %>" placeholder="https://&lt;account-id&gt;.r2.cloudflarestorage.com" required>
+    </label>
+    <div class="form-grid">
+      <label>Tên bucket<input name="bucket" value="<%= storage.bucket %>" minlength="3" maxlength="63" required></label>
+      <label>Region<input name="region" value="<%= storage.region %>" maxlength="32" required></label>
+      <label>Access Key ID<input name="accessKeyId" type="password" maxlength="128" autocomplete="new-password"></label>
+      <label>Secret Access Key<input name="secretAccessKey" type="password" maxlength="256" autocomplete="new-password"></label>
+    </div>
+    <p class="muted">Với Cloudflare R2, dùng region <code>auto</code>. Có thể để trống cả hai khóa để dùng lại bộ khóa đã lưu cho cùng endpoint, bucket và region.</p>
+    <div class="actions">
+      <button type="submit" name="mode" value="save" <%= keyReady?'':'disabled' %>>Lưu và dùng S3</button>
+      <button class="secondary" type="submit" name="mode" value="test" <%= keyReady?'':'disabled' %>>Kiểm tra kết nối</button>
+    </div>
+  </form>
+</section>
+<% if (storage.active) { %>
+  <section class="panel stack">
+    <h2>Đổi nơi lưu ảnh tải mới</h2>
+    <p class="muted">Các ảnh đã tải sẽ tiếp tục được đọc từ nơi lưu ban đầu.</p>
+    <form method="post" data-confirm="Dùng MySQL cho các ảnh tải lên từ bây giờ?">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <button class="secondary" type="submit" name="mode" value="database">Dùng MySQL</button>
+    </form>
+  </section>
+<% } %>
+</main></div></div></body></html>

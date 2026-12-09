@@ -1,0 +1,85 @@
+<div class="admin-grid">
+  <section class="panel stack" id="chinh-sach-gia">
+    <h2>Chi nhánh</h2>
+    <% if (data.branches.length) { %><div class="stack"><% for (const branch of data.branches) { %><details class="setup-sku-row" name="setup-branch"><summary>
+      <strong><%= branch.name %></strong> · <%= branch.code %>
+      <span class="muted"> · <%= branch.warehouses.length %> kho · <%= branch.teams.length %> đội Sale</span>
+      </summary>
+      <form class="filter" method="post" action="<%= setup %>/prepaid-policy">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="id" value="<%= branch.id %>">
+        <label>Nhận đơn trả trước
+          <select name="allowPrepaid">
+            <option value="0" <%= branch.allowPrepaid?'':'selected' %>>Tắt</option>
+            <option value="1" <%= branch.allowPrepaid?'selected':'' %>>Bật</option>
+          </select>
+        </label>
+        <button class="secondary" type="submit">Lưu thiết lập</button>
+      </form>
+      <form class="filter" method="post" action="<%= setup %>/discount-policy">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="id" value="<%= branch.id %>">
+        <label>Ngưỡng chiết khấu (%) <input name="threshold" type="number" min="0" max="100" step="0.01"
+          value="<%= branch.discountThreshold ?? '' %>" placeholder="Để trống để tắt"></label>
+        <button class="secondary" type="submit">Lưu ngưỡng</button>
+      </form>
+    </details><% } %></div><% } %>
+    <% if (data.branches.length) { %>
+      <p class="muted">Khi bật ngưỡng, đơn vượt ngưỡng hoặc thiếu giá tham chiếu cần người có quyền Duyệt giá ngoại lệ xem trước khi quản lý duyệt đơn.</p>
+    <% } %>
+    <details class="task-panel"><summary>Thêm chi nhánh</summary><form class="stack" method="post" action="<%= setup %>/branch">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="form-grid">
+        <label>Mã chi nhánh <input name="code" maxlength="30" required></label>
+        <label>Tên chi nhánh <input name="name" maxlength="120" required></label>
+      </div>
+      <div><button type="submit">Thêm chi nhánh</button></div>
+    </form></details>
+  </section>
+  <% if (data.branches.length) { %>
+    <% for (const [action,heading,field] of [['warehouse','Kho','warehouses'],['team','Đội Sale','teams']]) { %>
+      <section class="panel stack">
+        <h2><%= heading %></h2>
+        <% for (const branch of data.branches) { if (!branch[field].length) continue; %><details class="setup-sku-row" name="setup-<%= action %>">
+          <summary><strong><%= branch.name %></strong> · <%= branch[field].length %> <%= heading.toLowerCase() %></summary>
+          <% for (const entry of branch[field]) { %>
+          <p><%= entry.name %> · <%= entry.code %> · <%= branch.name %></p>
+          <% if (action==='warehouse') { %>
+            <form class="filter" method="post" action="<%= setup %>/hold-policy">
+              <input type="hidden" name="_csrf" value="<%= csrf() %>">
+              <input type="hidden" name="id" value="<%= entry.id %>">
+              <label>Thời hạn giữ phần hàng chưa soạn (phút) <input name="holdMinutes" type="number" min="1" max="10080" step="1"
+                value="<%= entry.holdMinutes ?? '' %>" placeholder="Để trống để tắt"></label>
+              <button class="secondary" type="submit">Lưu thời hạn</button>
+            </form>
+          <% } %>
+        <% } %></details><% } %>
+        <details class="task-panel"><summary>Thêm <%= heading.toLowerCase() %></summary><form class="stack" method="post" action="<%= setup %>/<%= action %>">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>">
+          <label>Chi nhánh <select name="branchId" required>
+            <% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %>
+          </select></label>
+          <div class="form-grid">
+            <label>Mã <input name="code" maxlength="30" required></label>
+            <label>Tên <input name="name" maxlength="120" required></label>
+          </div>
+          <div><button type="submit">Thêm <%= heading.toLowerCase() %></button></div>
+        </form></details>
+      </section>
+    <% } %>
+    <section class="panel stack">
+      <h2>Xe giao hàng</h2>
+      <% for (const branch of data.branches) { if (!branch.deliveryVehicles.length) continue; %><details class="setup-sku-row" name="setup-vehicles">
+        <summary><strong><%= branch.name %></strong> · <%= branch.deliveryVehicles.length %> xe</summary>
+        <% for (const vehicle of branch.deliveryVehicles) { %>
+        <p><strong><%= vehicle.plate %></strong> · <%= vehicle.name %> · <%= branch.name %></p>
+      <% } %></details><% } %>
+      <details class="task-panel"><summary>Thêm xe</summary><form class="stack" method="post" action="<%= setup %>/vehicle">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <label>Chi nhánh <select name="branchId"><% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %></select></label>
+        <div class="form-grid"><label>Biển số <input name="plate" maxlength="20" required></label><label>Tên xe <input name="name" maxlength="120" required></label></div>
+        <div><button type="submit">Thêm xe</button></div>
+      </form></details>
+    </section>
+  <% } %>
+</div>

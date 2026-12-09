@@ -1,0 +1,33 @@
+<%- include('../partials/website-header') %>
+<main id="main" class="wrap section stack<%= kind==='PRODUCT'?' catalogue':'' %>">
+  <div class="page-intro">
+    <nav aria-label="Vị trí"><a href="/">Trang chủ</a> <span aria-hidden="true">/</span> <%= pageTitle %></nav>
+    <h1><%= kind==='PRODUCT'?'Danh mục hàng sỉ':pageTitle %></h1>
+  </div>
+  <% if (kind==='PRODUCT' || categories.length) { %>
+    <form class="filter" method="get">
+      <% if (kind==='PRODUCT') { %><label>Tên hoặc mã hàng <input name="q" maxlength="100" value="<%= rows.filter.q || '' %>"></label><% } %>
+      <% if (categories.length) { %>
+        <label>Danh mục <select name="group">
+          <option value="">Tất cả</option>
+          <% for (const item of categories) { %><option value="<%= item.slug %>" <%= rows.category?.id===item.id?'selected':'' %>><%= item.name %></option><% } %>
+        </select></label>
+      <% } %>
+      <button type="submit">Lọc</button>
+      <% if (rows.category || rows.filter.q) { %><a class="button secondary" href="/<%= publicSections[kind][0] %>">Xóa bộ lọc</a><% } %>
+    </form>
+  <% } %>
+  <% if (about) { %>
+    <%- include('../partials/about-article',{record:about,heading:'h2'}) %>
+  <% } else if (rows.items.length && kind==='PRODUCT') { %>
+    <div class="card-grid product-grid">
+      <% for (const item of rows.items) { %><%- include('../partials/product-card',{item,heading:'h2'}) %><% } %>
+    </div>
+  <% } else if (rows.items.length) { %>
+    <%- include('../partials/content-shelf',{items:rows.items,kind,heading:'h2'}) %>
+  <% } else { %>
+    <p class="panel muted"><%= rows.filter.q || rows.category?'Không tìm thấy nội dung phù hợp.':'Chưa có nội dung được xuất bản.' %></p>
+  <% } %>
+  <%- include('/partials/pagination') %>
+</main>
+<%- include('../partials/website-footer') %>

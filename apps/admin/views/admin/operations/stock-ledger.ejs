@@ -1,0 +1,34 @@
+<%- include('../../partials/admin-header') %>
+<% if (!data.warehouse) { %>
+  <p class="panel muted">Chưa có kho để tra cứu. <a class="inline-link" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a> để thêm kho.</p>
+<% } else { %>
+<p><a class="inline-link" href="/quan-tri/van-hanh/kho?warehouseId=<%= data.warehouse.id %>">Về tồn kho</a></p>
+<form class="panel filter" method="get">
+  <label>Kho <select name="warehouseId"><% for (const warehouse of data.warehouses) { %><option value="<%= warehouse.id %>" <%= warehouse.id===data.warehouse.id?'selected':'' %>><%= warehouse.branch.name %> · <%= warehouse.name %></option><% } %></select></label>
+  <label>Tên hoặc SKU <input name="q" value="<%= data.q %>" maxlength="80"></label>
+  <label>Loại phiếu <select name="type"><option value="">Tất cả</option>
+    <% for (const [code,label] of Object.entries(movementTypes)) { %><option value="<%= code %>" <%= code===data.type?'selected':'' %>><%= label %></option><% } %>
+  </select></label>
+  <label>Từ ngày <input type="date" name="from" value="<%= data.from %>"></label>
+  <label>Đến ngày <input type="date" name="to" value="<%= data.to %>"></label>
+  <button type="submit">Tra cứu</button>
+</form>
+<section class="panel stack">
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Thời gian</th><th>SKU</th><th>Loại</th><th class="numeric">Số lượng</th><th>Người ghi</th><th>Lý do và chứng từ</th></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td><%= formatDate(row.createdAt) %></td><td><%= row.sku.code %> · <%= row.sku.name %></td>
+      <td><%= movementTypes[row.type] %></td><td class="numeric"><%= row.quantity %> <%= orderUnits[row.sku.baseUnit] %></td>
+      <td><%= row.actor?.name??'Hệ thống' %></td><td class="wrap-anywhere"><%= row.reason??'—' %><br>
+        <% if (row.receiptId) { %>
+          <a class="inline-link" href="/quan-tri/van-hanh/kho/nhap?warehouseId=<%= row.warehouseId %>&amp;receiptId=<%= row.receiptId %>">Xem phiếu nhập</a>
+        <% } else if (row.worksheet) { %>
+          <a class="inline-link" href="/quan-tri/van-hanh/kho/<%= row.worksheet.kind==='COUNT'?'kiem-kho':'dieu-chinh' %>/<%= row.worksheetId %>">Xem phiếu <%= row.worksheet.kind==='COUNT'?'kiểm kho':'điều chỉnh' %></a>
+        <% } else { %><small><%= row.issueId||row.returnId||row.id %></small><% } %>
+      </td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Không có biến động phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+<% } %>
+</main></div></div></body></html>

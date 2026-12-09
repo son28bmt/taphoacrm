@@ -1,0 +1,21 @@
+<%- include('../../partials/admin-header') %>
+<% const {rows,showAll}=data; %>
+<p><a class="inline-link" href="/quan-tri/van-hanh/kho">Về tồn kho</a></p>
+<section class="panel stack">
+  <% if (actor.roleCode==='ADMIN') { %>
+    <nav class="actions" aria-label="Tình trạng hàng hoàn">
+      <a class="button <%= showAll?'':'secondary' %>" href="/quan-tri/van-hanh/hang-hoan">Tất cả hàng hoàn</a>
+      <a class="button <%= showAll?'secondary':'' %>" href="/quan-tri/van-hanh/hang-hoan?status=pending">Chờ nhập hoàn</a>
+    </nav>
+  <% } %>
+  <% if (rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Chuyến</th><th>Điểm giao</th><th>Kho</th><th>Ngày xác nhận</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const row of rows) { %><tr>
+      <td><a class="inline-link" href="/quan-tri/van-hanh/hang-hoan/<%= row.id %>"><%= row.stop.trip.routeName %></a></td>
+      <td><%= row.stop.order.destination.name %></td><td><%= row.stop.trip.warehouse.name %></td><td><%= formatDate(row.createdAt) %></td>
+      <td><%= row.lines.some(line=>line.pendingReturn.gt(line.received))?'Chờ nhập hoàn':'Đã nhận đủ' %></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted"><%= showAll?'Chưa có chuyến phát sinh hàng hoàn.':'Chưa có hàng chờ nhập hoàn.' %></p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

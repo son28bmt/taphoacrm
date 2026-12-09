@@ -1,0 +1,50 @@
+<section class="panel stack" id="quyen-van-hanh">
+  <div class="section-head"><h2>Quyền vận hành</h2></div>
+  <% if (data.branches.length&&data.users.length) { %>
+    <details class="task-panel">
+      <summary>Cấp quyền vận hành</summary>
+      <form class="stack" method="post" action="<%= setup %>/access" data-setup-access>
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <div class="form-grid">
+          <label>Tài khoản <select name="userId" required>
+            <% for (const user of data.users) { %><option value="<%= user.id %>"><%= user.name %> · <%= user.email %></option><% } %>
+          </select></label>
+          <label>Vai trò <select name="role" required>
+            <% for (const [code,name] of Object.entries(operationsRoles)) { %><option value="<%= code %>"><%= name %></option><% } %>
+          </select></label>
+          <label>Chi nhánh <select name="branchId" required>
+            <% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %>
+          </select></label>
+          <label data-setup-scope="team">Đội Sale <select name="teamId"><option value="">Không chọn</option>
+            <% for (const branch of data.branches) { for (const team of branch.teams) { %><option value="<%= team.id %>" data-branch="<%= branch.id %>"><%= team.name %></option><% }} %>
+          </select></label>
+          <label data-setup-scope="warehouse">Kho <select name="warehouseId"><option value="">Không chọn</option>
+            <% for (const branch of data.branches) { for (const warehouse of branch.warehouses) { %><option value="<%= warehouse.id %>" data-branch="<%= branch.id %>"><%= warehouse.name %></option><% }} %>
+          </select></label>
+        </div>
+        <div><button type="submit">Cấp quyền</button></div>
+      </form>
+    </details>
+  <% } else { %><p class="muted">Cần có chi nhánh và tài khoản hoạt động để cấp quyền.</p><% } %>
+  <form class="filter setup-search" method="get" action="<%= setup %>">
+    <input type="hidden" name="tab" value="quyen">
+    <% if (data.customer) { %><input type="hidden" name="customerId" value="<%= data.customer.id %>"><% } %>
+    <label>Tên nhân viên hoặc email <input type="search" name="q" value="<%= data.q %>" maxlength="80"></label>
+    <button class="secondary">Tìm quyền</button>
+  </form>
+  <% if (data.access.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Chi nhánh</th><th>Kho hoặc đội</th><th>Thao tác</th></tr></thead>
+    <tbody><% for (const grant of data.access) { %><tr>
+      <td><strong><%= grant.user.name %></strong><div class="muted"><%= grant.user.email %></div></td>
+      <td><%= operationsRoles[grant.role] %></td><td><%= grant.branch.name %></td><td><%= grant.team?.name||grant.warehouse?.name||'—' %></td>
+      <td><form method="post" action="<%= setup %>/revoke" data-confirm="Thu hồi quyền vận hành này?">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="id" value="<%= grant.id %>">
+        <input type="hidden" name="page" value="<%= data.page %>">
+        <input type="hidden" name="q" value="<%= data.q %>">
+        <button class="secondary" type="submit">Thu hồi</button>
+      </form></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted"><%= data.q?'Không tìm thấy quyền phù hợp.':'Chưa có quyền vận hành trên trang này.' %></p><% } %>
+  <%- include('/partials/pagination') %>
+</section>

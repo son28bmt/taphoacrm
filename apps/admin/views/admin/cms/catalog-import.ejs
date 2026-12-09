@@ -1,0 +1,138 @@
+<%- include('../../partials/admin-header') %>
+<p><a class="inline-link" href="/quan-tri/noi-dung?kind=PRODUCT">Về danh sách sản phẩm</a></p>
+<section class="panel stack">
+  <div class="section-head"><h2>Tệp sản phẩm</h2><a href="<%= root %>/mau" class="button secondary">Tải mẫu Excel</a></div>
+  <form class="filter" method="post" enctype="multipart/form-data" action="<%= root %>/xem-truoc">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <label>Tệp .xlsx <input name="workbook" type="file" accept=".xlsx" required></label>
+    <button type="submit">Xem trước</button>
+  </form>
+  <p class="muted">Tối đa 2 MB và 1.000 dòng. Dùng định dạng Văn bản cho SKU, mã danh mục và barcode để giữ số 0 đầu.</p>
+</section>
+<% const actionLabel={create:'Tạo mới',update:'Cập nhật',unchanged:'Không đổi'}; %>
+<% if (result||plan) { const summary=result??plan.summary; %>
+  <section class="panel stack">
+    <h2><%= result?'Đã nhập Excel':'Kết quả xem trước' %></h2>
+    <% if (notice) { %><p role="status" class="notice"><%= notice %></p><% } %>
+    <% if (plan) { %><p class="wrap-anywhere"><strong><%= filename %></strong> · <%= file.format==='official'?'Mẫu chính thức':file.format==='legacy-products'?'File xuất sản phẩm cũ':'File danh sách sản phẩm trong kho cũ' %></p><% } %>
+    <p><strong><%= summary.source %></strong> dòng nguồn · <strong><%= Object.values(summary.products).reduce((a,b)=>a+b,0) %></strong> SKU sau khi gom</p>
+    <% if (result?.published) { %>
+      <p role="status"><strong><%= result.published %></strong> sản phẩm trong tệp đã xuất bản trên website.</p>
+    <% } %>
+    <div class="table-scroll"><table>
+      <thead><tr><th scope="col">Dữ liệu</th><th scope="col">Tạo mới</th><th scope="col">Cập nhật</th><th scope="col">Không đổi</th></tr></thead>
+      <tbody><% for (const [key,label] of [['categories','Danh mục'],['products','Sản phẩm/SKU'],['packs','Quy cách đóng gói']]) { %>
+        <tr><th scope="row"><%= label %></th><td><%= summary[key].create %></td><td><%= summary[key].update %></td><td><%= summary[key].unchanged %></td></tr>
+      <% } %></tbody>
+    </table></div>
+    <% if (plan) { %>
+      <details><summary>Cột Excel được sử dụng và bỏ qua</summary>
+        <p><strong>Được sử dụng</strong> · <%= file.recognized.join(', ')||'Chưa nhận diện được cột' %></p>
+        <% if (file.ignored.length) { %><p><strong>Bỏ qua</strong> · <%= file.ignored.join(', ') %></p><% } %>
+      </details>
+    <% } %>
+  </section>
+<% } %>
+<% if (plan) { %>
+  <% if (plan.issues.length) { %>
+    <section class="panel stack" id="loi">
+      <div class="section-head"><h2><%= plan.issues.length %> lỗi cần sửa</h2>
+        <a href="<%= root %>/loi/<%= token %>" class="button secondary">Tải báo cáo lỗi CSV</a></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Sheet</th><th>Dòng Excel</th><th>SKU</th><th>Cột</th><th>Cách sửa</th></tr></thead>
+        <tbody><% for (const issue of plan.issues.slice(0,150)) { %>
+          <tr><td><%= issue.sheet %></td><td><%= issue.row %></td><td><%= issue.sku||'—' %></td><td><%= issue.column %></td><td><%= issue.message %></td></tr>
+        <% } %></tbody>
+      </table></div>
+      <% if (plan.issues.length>150) { %><p>Tải báo cáo CSV để xem toàn bộ lỗi.</p><% } %>
+    </section>
+  <% } %>
+  <% const unitChoices=plan.products.filter(item=>!item.values.baseUnit&&!item.inventory?.baseUnit); %>
+  <% if (plan.needsCategory.length||unitChoices.length) { %>
+    <section class="panel stack">
+      <h2>Ghép danh mục và đơn vị</h2>
+      <form class="stack" method="post" action="<%= root %>/chon" data-catalog-mapping>
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="token" value="<%= token %>">
+        <input type="hidden" name="mapping">
+        <% for (const entry of plan.needsCategory) { %>
+          <fieldset class="panel form-grid" data-category-key="<%= entry.key %>">
+            <legend><%= entry.name||entry.code||'Chưa có danh mục' %> · Dòng <%= entry.rows.slice(0,12).join(', ') %><%= entry.rows.length>12?'…':'' %></legend>
+            <label>Danh mục có sẵn
+              <select data-category-id><option value="">Chưa chọn</option>
+                <% for (const option of plan.choices) { %><option value="<%= option.id %>" <%= option.id===entry.existingId?'selected':'' %>><%= option.code?option.code+' · ':'' %><%= option.name %></option><% } %>
+              </select>
+            </label>
+            <label>Mã danh mục <input data-category-code maxlength="80" value="<%= entry.overrideCode %>" placeholder="<%= entry.code||'Nhập mã nếu tạo mới' %>"></label>
+          </fieldset>
+        <% } %>
+        <% if (unitChoices.length) { %>
+          <div class="form-grid">
+            <% for (const item of unitChoices) { %>
+              <label><%= item.sku %> · <%= item.name||'Đơn vị cơ sở' %>
+                <% if (item.hints.length) { %><span class="muted">Gợi ý từ file cũ · <%= item.hints.join(', ') %></span><% } %>
+                <select data-product-unit="<%= item.sku %>"><option value="">Chọn đơn vị cơ sở</option>
+                  <% for (const [code,label] of Object.entries(orderUnits)) { %><option value="<%= code %>" <%= item.baseUnit===code?'selected':'' %>><%= label %></option><% } %>
+                </select>
+              </label>
+            <% } %>
+          </div>
+        <% } %>
+        <div><button type="submit">Cập nhật bản xem trước</button></div>
+      </form>
+      <script defer src="/public/js/catalog-import.js"></script>
+    </section>
+  <% } %>
+  <% if (plan.categories.length||plan.products.length) { %>
+    <section class="panel stack">
+      <h2>Dữ liệu dự kiến nhập</h2>
+      <% if (plan.categories.length) { %>
+        <details><summary>Danh mục (<%= plan.categories.length %>)</summary><ul>
+          <% for (const [,item] of plan.categories) { %>
+            <li><%= item.code?item.code+' · ':'' %><%= item.name %> · <%= actionLabel[item.action] %></li>
+          <% } %>
+        </ul></details>
+      <% } %>
+      <div class="table-scroll"><table>
+        <thead><tr><th>SKU và sản phẩm</th><th>Dòng</th><th>Danh mục</th><th>Đơn vị cơ sở</th><th>Quy cách trong tệp</th><th>Kết quả</th></tr></thead>
+        <tbody><% for (const item of plan.products) { %>
+          <tr><td><strong><%= item.sku %></strong> · <%= item.name||'—' %>
+            <% const metadata=[['Barcode',item.values.barcode],['Thương hiệu',item.values.brand],['Nhà cung cấp',item.values.supplier],['URL ảnh',item.values.imageReference]].filter(([,value])=>value); %>
+            <% if (metadata.length) { %><details><summary>Thông tin bổ sung</summary>
+              <dl class="facts"><% for (const [label,value] of metadata) { %><dt><%= label %></dt><dd class="wrap-anywhere"><%= value %></dd><% } %></dl>
+            </details><% } %>
+          </td><td><%= item.rows.join(', ') %></td>
+            <td><%= item.category||'Chưa ghép' %></td><td><%= orderUnits[item.baseUnit]||'Chưa chọn' %></td>
+            <td><% if (item.packs.length) { %><ul><% for (const pack of item.packs) { %><li>
+              1 <%= orderUnits[pack.unit] %> = <%= pack.factor %> <%= orderUnits[item.baseUnit]||'đơn vị cơ sở' %> · <%= actionLabel[pack.action] %>
+            </li><% } %></ul><% } else { %>—<% } %></td><td><%= actionLabel[item.action] %></td></tr>
+        <% } %></tbody>
+      </table></div>
+    </section>
+  <% } %>
+  <% if (plan.mismatches.length||!plan.issues.length) { %>
+    <section class="panel stack">
+      <h2>Xác nhận nhập</h2>
+      <% if (plan.mismatches.length) { %>
+        <p>Mã danh mục đã tồn tại với tên khác trong hệ thống.</p>
+        <ul><% for (const row of plan.mismatches) { %><li><%= row.code %> · Tên trong tệp <strong><%= row.name %></strong> · Tên hiện có <strong><%= row.existing %></strong> · Dòng <%= row.rows.join(', ') %></li><% } %></ul>
+      <% } %>
+      <% if (!plan.issues.length) { %>
+        <form class="stack" method="post" action="<%= root %>/xac-nhan">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>">
+          <input type="hidden" name="token" value="<%= token %>">
+          <% if (plan.mismatches.length) { %><label><input type="checkbox" name="acceptMismatches" value="1" required> Dùng tên danh mục hiện có</label><% } %>
+          <label>Hiển thị trên website
+            <select name="publish">
+              <option value="1">Xuất bản sản phẩm và danh mục liên quan</option>
+              <option value="0">Lưu hàng mới ở trạng thái nháp</option>
+            </select>
+          </label>
+          <p class="muted">Xuất bản danh mục cũng hiển thị các sản phẩm đã xuất bản thuộc danh mục đó.</p>
+          <div><button type="submit">Xác nhận nhập</button></div>
+        </form>
+      <% } %>
+    </section>
+  <% } %>
+<% } %>
+</main></div></div></body></html>

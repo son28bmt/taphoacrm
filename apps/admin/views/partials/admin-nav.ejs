@@ -1,0 +1,87 @@
+<aside class="admin-sidebar" id="admin-sidebar">
+  <% const isAdmin=actor.roleCode==='ADMIN';
+     const canUse=(...roles)=>isAdmin||actor.operationsAccess?.some(entry=>roles.includes(entry.role));
+     const reports=canUse('MANAGER','ACCOUNTANT','WAREHOUSE','DISPATCHER');
+     const finance=canUse('ACCOUNTANT'); %>
+  <a class="wordmark" href="/quan-tri"><span class="mark" aria-hidden="true">QS</span> Quang Sơn CRM</a>
+  <nav class="admin-menu" aria-label="Điều hướng quản trị">
+    <a href="/quan-tri">Tổng quan</a>
+    <details class="nav-group" open>
+      <summary>Bán hàng</summary>
+      <div class="nav-children">
+        <a href="/quan-tri/yeu-cau">Yêu cầu khách hàng</a>
+        <a href="/quan-tri/khach-hang">Khách hàng</a>
+        <% if (canUse('SALES','MANAGER','ACCOUNTANT')) { %><a href="/quan-tri/van-hanh/don-ban">Đơn bán</a><% } %>
+        <% if (canUse('SALES')) { %><a href="/quan-tri/van-hanh/don-ban/truc-tiep">Lập đơn bán</a><% } %>
+        <% if (canUse('PRICE_APPROVER')) { %><a href="/quan-tri/van-hanh/don-ban?priceReview=waiting">Duyệt giá ngoại lệ</a><% } %>
+      </div>
+    </details>
+    <% if (isAdmin) { %>
+      <details class="nav-group">
+        <summary>Hàng hóa</summary>
+        <div class="nav-children">
+          <a href="<%= contentSectionPath('PRODUCT') %>">Sản phẩm</a>
+          <a href="/quan-tri/danh-muc">Danh mục sản phẩm</a>
+          <a href="/quan-tri/danh-muc/nhap-excel">Nhập sản phẩm từ Excel</a>
+          <a href="/quan-tri/van-hanh/tai-chinh/gia-von">Giá vốn SKU</a>
+        </div>
+      </details>
+    <% } %>
+    <% if (canUse('WAREHOUSE','DISPATCHER','DRIVER')) { %>
+      <details class="nav-group">
+        <summary>Kho và giao nhận</summary>
+        <div class="nav-children">
+          <% if (canUse('WAREHOUSE')) { %>
+            <a href="/quan-tri/van-hanh/kho">Tồn kho</a>
+            <a href="/quan-tri/van-hanh/kho/nhap">Nhập kho</a>
+            <a href="/quan-tri/van-hanh/kho/kiem-kho">Kiểm kho</a>
+            <a href="/quan-tri/van-hanh/kho/dieu-chinh">Điều chỉnh tồn</a>
+            <a href="/quan-tri/van-hanh/kho/so-bien-dong">Sổ biến động kho</a>
+            <a href="/quan-tri/van-hanh/hang-hoan">Hàng hoàn</a>
+          <% } %>
+          <% if (canUse('DISPATCHER','DRIVER')) { %><a href="/quan-tri/van-hanh/chuyen">Chuyến giao</a><% } %>
+        </div>
+      </details>
+    <% } %>
+    <% if (reports||finance) { %>
+      <details class="nav-group">
+        <summary>Kế toán và báo cáo</summary>
+        <div class="nav-children">
+          <% if (finance) { %>
+            <a href="/quan-tri/van-hanh/doi-soat">Đối soát thu hộ</a>
+            <a href="/quan-tri/van-hanh/tai-chinh/doanh-thu">Doanh thu</a>
+            <a href="/quan-tri/van-hanh/tai-chinh/loi-nhuan">Lợi nhuận gộp</a>
+            <a href="/quan-tri/van-hanh/tai-chinh/lai-lo">Lãi/lỗ vận hành</a>
+          <% } %>
+          <% if (reports) { %><a href="/quan-tri/van-hanh/bao-cao">Báo cáo vận hành</a><% } %>
+        </div>
+      </details>
+    <% } %>
+    <% if (isAdmin) { %>
+      <details class="nav-group">
+        <summary>Website và nội dung</summary>
+        <div class="nav-children">
+          <a href="/quan-tri/noi-dung">Tổng quan nội dung</a>
+          <% for (const [heading,keys] of websiteContentGroups) { %>
+            <details class="nav-group nav-subgroup">
+              <summary><%= heading %></summary>
+              <div class="nav-children">
+                <% for (const key of keys) { %><a href="<%= contentSectionPath(key) %>"><%= contentSections[key].label %></a><% } %>
+              </div>
+            </details>
+          <% } %>
+          <a href="/quan-tri/thu-vien">Thư viện ảnh</a>
+          <a href="/quan-tri/cau-hinh">Cấu hình website</a>
+        </div>
+      </details>
+      <details class="nav-group">
+        <summary>Hệ thống</summary>
+        <div class="nav-children">
+          <a href="/quan-tri/van-hanh/thiet-lap">Thiết lập vận hành</a>
+          <a href="/quan-tri/tai-khoan">Tài khoản</a>
+          <a href="/quan-tri/nhat-ky">Nhật ký</a>
+        </div>
+      </details>
+    <% } %>
+  </nav>
+</aside>

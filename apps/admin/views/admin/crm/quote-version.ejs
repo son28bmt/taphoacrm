@@ -1,0 +1,21 @@
+<%- include('../../partials/admin-header') %>
+<p><a class="inline-link" href="/quan-tri/yeu-cau/<%= quote.requestId %>#bao-gia">Về yêu cầu báo giá</a></p>
+<section class="panel stack">
+  <dl class="facts">
+    <dt>Khách hàng</dt><dd><%= quote.customerName %></dd>
+    <dt>Nhóm giá</dt><dd><%= priceGroups[quote.priceGroup] %></dd>
+    <dt>Người lập</dt><dd><%= quote.sellerName %> · <%= formatDate(quote.createdAt) %></dd>
+  </dl>
+  <div class="table-scroll"><table>
+    <thead><tr><th>SKU</th><th>Mặt hàng</th><th class="numeric">Số lượng</th><th class="numeric">Đơn giá</th><th class="numeric">Thành tiền</th></tr></thead>
+    <tbody><% for (const line of quote.items) { %><tr>
+      <td><%= line.sku %></td><td><%= line.title %></td><td class="numeric"><%= line.quantity %> <%= orderUnits[line.unit] %></td>
+      <td class="numeric"><%= formatVnd(line.unitPrice) %></td><td class="numeric"><%= formatVnd(line.unitPrice*line.quantity) %></td>
+    </tr><% } %></tbody>
+    <tfoot><tr><th colspan="4">Tổng cộng</th><td class="numeric"><strong><%= formatVnd(quote.total) %></strong></td></tr></tfoot>
+  </table></div>
+  <% if (quote.note) { %><p class="prose"><%= quote.note %></p><% } %>
+  <div class="actions"><a class="button" href="<%= pdfPath %>">Tải PDF báo giá</a>
+    <a class="inline-link" href="<%= reorderUrl %>">Liên kết đặt lại cho khách</a></div>
+</section>
+</main></div></div></body></html>

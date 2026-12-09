@@ -1,0 +1,84 @@
+<%- include('../partials/admin-header',{customPageHead:true}) %>
+<% const percent=value=>value===null?'Không có dữ liệu':new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:1}).format(value);
+   const statusUrl=code=>{
+     const params=new URLSearchParams(Object.entries(data.filter).filter(([,value])=>value));
+     if (code) params.set('status',code);
+     return '/quan-tri/yeu-cau'+(params.size?'?'+params:'');
+   }; %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <% if (actor.roleCode==='ADMIN'||actor.operationsAccess?.some(entry=>entry.role==='SALES')) { %>
+    <div class="actions"><a class="button" href="/quan-tri/van-hanh/don-ban/truc-tiep">Lập đơn bán</a></div>
+  <% } %>
+</div>
+<form method="get" class="panel filter">
+  <label>Từ ngày <input name="from" type="date" value="<%= data.filter.from || '' %>"></label>
+  <label>Đến ngày <input name="to" type="date" value="<%= data.filter.to || '' %>"></label>
+  <button type="submit">Áp dụng</button><a class="button secondary" href="/quan-tri">Tất cả thời gian</a>
+</form>
+<div class="metric-grid">
+  <article class="metric panel"><span>Khách hàng trong kỳ</span><strong><%= data.customers %></strong></article>
+  <a class="metric panel" href="<%= statusUrl(null) %>"><span>Yêu cầu trong kỳ</span><strong><%= data.total %></strong></a>
+  <a class="metric panel" href="<%= statusUrl('WON') %>"><span>Đã chốt</span><strong><%= data.counts.WON %></strong></a>
+  <article class="metric panel"><span>Tỷ lệ chốt</span><strong><%= percent(data.conversion) %></strong></article>
+</div>
+<div class="finance-charts dashboard-charts<%= finance?'':' dashboard-charts-single' %>">
+  <% if (finance) {
+    const series=[{label:'Doanh thu',values:finance.periods.map(row=>row.revenue.toNumber())},
+      {label:'Lợi nhuận gộp',values:finance.periods.map(row=>row.gross?.toNumber()??null)}]; %>
+    <section class="panel stack">
+      <div class="section-head"><h2>Doanh thu và lợi nhuận tháng này</h2>
+        <a class="inline-link" href="/quan-tri/van-hanh/tai-chinh/doanh-thu">Xem báo cáo</a></div>
+      <ul class="finance-legend">
+        <li><span class="finance-swatch series-0" aria-hidden="true"></span>Doanh thu <strong><%= formatVnd(finance.summary.revenue) %></strong></li>
+        <li><span class="finance-swatch series-1" aria-hidden="true"></span>Lợi nhuận gộp <strong><%= finance.summary.gross===null?'Chưa đủ giá vốn':formatVnd(finance.summary.gross) %></strong></li>
+      </ul>
+      <canvas class="finance-bar" role="img" aria-label="Biểu đồ cột doanh thu và lợi nhuận gộp theo ngày trong tháng này"
+        data-finance-chart="bar" data-values="<%= JSON.stringify({labels:finance.periods.map(row=>row.label),series}) %>"></canvas>
+      <% if (!finance.lineCount) { %><p class="muted">Tháng này chưa có đơn xác nhận giao hàng.</p><% } %>
+    </section>
+  <% } %>
+  <section class="panel stack">
+    <h2>Yêu cầu theo trạng thái</h2>
+    <canvas class="finance-pie" role="img" aria-label="Biểu đồ tròn yêu cầu theo trạng thái trong kỳ đã lọc"
+      data-finance-chart="pie" data-values="<%= JSON.stringify(Object.keys(statuses).map(code=>data.counts[code])) %>"></canvas>
+    <ul class="finance-legend finance-pie-legend dashboard-status-legend">
+      <% for (const [index,[code,name]] of Object.entries(statuses).entries()) { %><li>
+        <span class="finance-swatch series-<%= index %>" aria-hidden="true"></span>
+        <a class="inline-link" href="<%= statusUrl(code) %>"><%= name %></a><strong><%= data.counts[code] %></strong>
+      </li><% } %>
+    </ul>
+  </section>
+</div>
+<div class="admin-grid dashboard-grid">
+  <div class="stack">
+    <section class="panel stack">
+      <h2>Việc cần xử lý</h2>
+      <ul class="state-list">
+        <li><a class="inline-link" href="/quan-tri/yeu-cau?followUp=today">Cần liên hệ hôm nay</a><strong><%= data.workload.today %></strong></li>
+        <li><a class="inline-link" href="/quan-tri/yeu-cau?followUp=overdue">Hẹn quá hạn</a><strong><%= data.workload.overdue %></strong></li>
+        <% if (actor.roleCode==='ADMIN') { %><li><a class="inline-link" href="/quan-tri/yeu-cau?owner=unassigned-active">Chưa phân công</a><strong><%= data.workload.unassigned %></strong></li><% } %>
+      </ul>
+    </section>
+  </div>
+  <section class="panel stack">
+    <div class="section-head">
+      <h2><%= actor.roleCode==='ADMIN'?'Nhân viên toàn hệ thống':'Nhân viên phụ trách' %></h2>
+      <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="/quan-tri/tai-khoan">Quản lý tài khoản</a><% } %>
+    </div>
+    <% if (data.staff.length) { %>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Phụ trách</th><th class="numeric">Tổng</th><th class="numeric">Đã chốt</th><th class="numeric">Tỷ lệ chốt</th></tr></thead>
+        <tbody><% for (const row of data.staff) { %><tr>
+          <td><% if (actor.roleCode==='ADMIN') {
+            const params=new URLSearchParams({owner:row.id||'unassigned',from:data.filter.from||'',to:data.filter.to||''}); %>
+            <a class="inline-link" href="/quan-tri/yeu-cau?<%= params %>"><%= row.name %></a><%= row.active?'':' (đã khóa)' %>
+          <% } else { %><%= row.name %><% } %></td>
+          <td class="numeric"><%= row.total %></td><td class="numeric"><%= row.won %></td><td class="numeric"><%= percent(row.conversion) %></td>
+        </tr><% } %></tbody>
+      </table></div>
+    <% } else { %><p class="muted">Không có dữ liệu</p><% } %>
+  </section>
+</div>
+<script defer src="/public/js/finance-charts.js?v=2"></script>
+</main></div></div></body></html>

@@ -1,0 +1,37 @@
+<%- include('../../partials/admin-header') %>
+<a class="inline-link" href="/quan-tri/van-hanh/bao-cao?branchId=<%= account.branchId %>">Về báo cáo công nợ</a>
+<section class="panel stack">
+  <h2><%= account.customer.name %> · <%= account.branch.name %></h2>
+  <% const entry=account.opening,root='/quan-tri/van-hanh/cong-no-dau-ky/'+account.id; %>
+  <% if (entry) { %>
+    <dl class="facts">
+      <dt>Ngày chốt</dt><dd><%= entry.asOf.toISOString().slice(0,10).split('-').reverse().join('/') %></dd>
+      <dt>Chứng từ chốt</dt><dd><%= entry.reference %> · <%= entry.accountant.name %></dd>
+      <dt>Phải thu đầu kỳ</dt><dd><%= formatVnd(entry.amount) %></dd>
+      <dt>Số dư còn lại</dt><dd><%= formatVnd(entry.balance) %></dd>
+    </dl>
+    <% if (entry.receipts.length) { %>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Phiếu thu</th><th>Kế toán</th><th>Thời gian</th><th class="numeric">Số tiền</th></tr></thead>
+        <tbody><% for (const receipt of entry.receipts) { %><tr>
+          <td><%= receipt.reference %></td><td><%= receipt.accountant.name %></td>
+          <td><%= formatDate(receipt.createdAt) %></td><td class="numeric"><%= formatVnd(receipt.amount) %></td>
+        </tr><% } %></tbody>
+      </table></div>
+    <% } %>
+  <% } %>
+  <% if (!entry || entry.balance.gt(0)) { %>
+    <form method="post" action="<%= root %>/<%= entry?'thu-no':'ghi-so-du' %>" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <div class="form-grid">
+        <% if (!entry) { %><label>Ngày chốt <input name="asOf" type="date" max="<%= today %>" required></label><% } %>
+        <label><%= entry?'Số tiền thu':'Số phải thu tại ngày chốt' %> (đồng)
+          <input name="amount" inputmode="numeric" maxlength="16" pattern="[1-9][0-9]{0,15}" required>
+        </label>
+        <label><%= entry?'Mã phiếu thu':'Mã chứng từ chốt' %> <input name="reference" maxlength="120" required></label>
+      </div>
+      <div><button type="submit"><%= entry?'Ghi phiếu thu':'Ghi số dư đầu kỳ' %></button></div>
+    </form>
+  <% } %>
+</section>
+</main></div></div></body></html>

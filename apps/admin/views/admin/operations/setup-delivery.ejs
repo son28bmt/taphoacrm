@@ -1,0 +1,23 @@
+<% if (data.branches.length) { const zones=data.branches.flatMap(branch=>branch.deliveryZones.map(zone=>({zone,branch}))); %>
+  <section class="panel stack" id="tuyen-giao">
+    <h2>Khu vực và tuyến giao</h2>
+    <% for (const branch of data.branches) { if (!branch.deliveryZones.length) continue; %><details class="setup-sku-row" name="setup-zones">
+      <summary><strong><%= branch.name %></strong> · <%= branch.deliveryZones.length %> khu vực</summary>
+      <% for (const zone of branch.deliveryZones) { %><p><strong><%= zone.code %></strong> · <%= zone.name %><%= zone.routes.length?' · '+zone.routes.map(route=>route.name).join(', '):'' %></p><% } %>
+    </details><% } %>
+    <details class="task-panel"><summary>Thêm khu vực</summary><form class="filter" method="post" action="<%= setup %>/zone">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Chi nhánh <select name="branchId"><% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %></select></label>
+      <label>Mã khu vực <input name="code" maxlength="30" required></label>
+      <label>Tên khu vực <input name="name" maxlength="120" required></label>
+      <button type="submit">Thêm khu vực</button>
+    </form></details>
+    <% if (zones.length) { %><details class="task-panel"><summary>Thêm tuyến</summary><form class="filter" method="post" action="<%= setup %>/route">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <label>Khu vực <select name="zoneId"><% for (const {zone,branch} of zones) { %><option value="<%= zone.id %>"><%= branch.name %> · <%= zone.name %></option><% } %></select></label>
+      <label>Mã tuyến <input name="code" maxlength="30" required></label>
+      <label>Tên tuyến <input name="name" maxlength="120" required></label>
+      <button type="submit">Thêm tuyến</button>
+    </form></details><% } %>
+  </section>
+<% } else { %><p class="panel muted">Thêm chi nhánh trước khi tạo khu vực và tuyến giao.</p><% } %>

@@ -1,0 +1,57 @@
+<% if (data.customer) { %>
+  <section class="panel stack" id="han-muc">
+    <h2>Hạn mức công nợ của <%= data.customer.name %></h2>
+    <% if (data.creditAccounts.length) { %>
+      <ul><% for (const account of data.creditAccounts) { %><li><%= account.branch.name %> · <%= formatVnd(account.limitAmount) %></li><% } %></ul>
+    <% } %>
+    <% if (data.branches.length) { %>
+      <form class="filter" method="post" action="<%= setup %>/credit-limit">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="customerId" value="<%= data.customer.id %>">
+        <label>Chi nhánh <select name="branchId"><% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %></select></label>
+        <label>Hạn mức mới (đồng) <input name="limitAmount" inputmode="numeric" pattern="0|[1-9][0-9]{0,15}" maxlength="16" required></label>
+        <button class="secondary" type="submit">Lưu hạn mức</button>
+      </form>
+      <p class="muted">Đặt hạn mức về 0 để dừng duyệt thêm đơn công nợ cho khách tại chi nhánh.</p>
+    <% } else { %><p>Thêm chi nhánh trước khi đặt hạn mức.</p><% } %>
+  </section>
+  <section class="panel stack" id="diem-giao">
+    <h2>Điểm giao của <%= data.customer.name %></h2>
+    <% for (const point of data.points) { const zones=data.branches.find(branch=>branch.id===point.branchId).deliveryZones; %>
+      <p><strong><%= point.name %></strong> · <%= point.address %> · <%= point.branch.name %><%= point.zone?' · '+point.zone.name:'' %></p>
+      <% if (zones.length) { %><form class="filter" method="post" action="<%= setup %>/point-zone">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="id" value="<%= point.id %>">
+        <input type="hidden" name="customerId" value="<%= data.customer.id %>">
+        <label>Khu vực giao <select name="zoneId"><option value="">Chưa phân khu vực</option>
+          <% for (const zone of zones) { %><option value="<%= zone.id %>" <%= point.zoneId===zone.id?'selected':'' %>><%= zone.name %></option><% } %>
+        </select></label>
+        <button class="secondary" type="submit">Lưu khu vực</button>
+      </form><% } %>
+    <% } %>
+    <% if (data.branches.length) { %>
+      <form class="stack" method="post" action="<%= setup %>/point">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>">
+        <input type="hidden" name="customerId" value="<%= data.customer.id %>">
+        <div class="form-grid">
+          <label>Chi nhánh <select name="branchId"><% for (const branch of data.branches) { %><option value="<%= branch.id %>"><%= branch.name %></option><% } %></select></label>
+          <label>Tên điểm giao <input name="name" maxlength="120" required></label>
+          <label>Khu vực giao <select name="zoneId"><option value="">Chưa phân khu vực</option>
+            <% for (const branch of data.branches) for (const zone of branch.deliveryZones) { %><option value="<%= zone.id %>"><%= branch.name %> · <%= zone.name %></option><% } %>
+          </select></label>
+          <label class="full">Địa chỉ <input name="address" maxlength="400" required></label>
+          <label>Người nhận <input name="contactName" value="<%= data.customer.name %>" maxlength="120" required></label>
+          <label>Điện thoại <input name="phone" type="tel" value="<%= data.customer.phone %>" maxlength="24" required></label>
+          <label>Khung giờ <input name="window" maxlength="120"></label>
+        </div>
+        <div><button type="submit">Thêm điểm giao</button></div>
+      </form>
+    <% } else { %><p>Thêm chi nhánh trước khi tạo điểm giao.</p><% } %>
+  </section>
+<% } else { %>
+  <section class="panel stack">
+    <h2>Điểm giao và công nợ</h2>
+    <p class="muted">Mở hồ sơ khách để thiết lập điểm giao hoặc hạn mức công nợ.</p>
+    <div><a class="button secondary" href="/quan-tri/khach-hang">Chọn khách hàng</a></div>
+  </section>
+<% } %>

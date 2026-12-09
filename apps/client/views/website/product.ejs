@@ -1,0 +1,35 @@
+<%- include('../partials/website-header') %>
+<% const price=site.showPrices&&record.priceText?displayPrice(record.priceText):null;
+   const unit=orderUnits[record.orderUnit]; %>
+<main id="main" class="wrap section stack product-detail">
+  <nav class="crumb" aria-label="Vị trí"><a href="/">Trang chủ</a> <span aria-hidden="true">/</span> <a href="/san-pham">Sản phẩm</a></nav>
+  <article class="stack">
+    <div class="product-overview">
+      <div class="product-detail-photo" data-media-frame>
+        <% if (record.imageSrc) { %><img src="<%= record.imageSrc %>" alt="<%= record.title %>" referrerpolicy="no-referrer" data-site-image><% } %>
+        <span class="media-placeholder" data-image-fallback <%= record.imageSrc?'hidden':'' %>>Chưa có ảnh</span>
+      </div>
+      <div class="product-info stack">
+        <% if (record.category) { %><a class="inline-link" href="/san-pham?group=<%= record.category.slug %>"><%= record.category.name %></a><% } %>
+        <h1><%= record.title %></h1>
+        <% if (record.code) { %><p class="muted">SKU <%= record.code %></p><% } %>
+        <% if (record.summary && record.summary.trim()!==record.body?.trim()) { %><p class="lead"><%= record.summary %></p><% } %>
+        <% if (unit||record.specs||record.deliveryArea) { %><dl class="facts product-facts">
+          <% if (unit) { %><dt>Đơn vị bán</dt><dd><%= unit %></dd><% } %>
+          <% if (unit&&record.minOrderQty) { %><dt>Đặt tối thiểu</dt><dd><%= record.minOrderQty %> <%= unit %></dd><% } %>
+          <% if (record.specs) { %><dt>Quy cách</dt><dd class="prose"><%= record.specs %></dd><% } %>
+          <% if (record.deliveryArea) { %><dt>Khu vực giao</dt><dd class="prose"><%= record.deliveryArea %></dd><% } %>
+        </dl><% } %>
+        <% if (price) { %><p class="product-detail-price"><%= price %></p><% } %>
+        <div class="actions">
+          <a class="button" href="/lien-he?type=QUOTE&amp;item=<%= record.id %>">Yêu cầu báo giá</a>
+          <% if (site.zalo) { %><a class="button secondary" href="<%= site.zalo %>" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a><% } %>
+        </div>
+      </div>
+    </div>
+    <% if (record.body) { %><section class="panel stack article-reading"><h2>Mô tả sản phẩm</h2><p class="prose"><%= record.body %></p></section><% } %>
+    <%- include('../partials/content-gallery') %>
+    <% if (record.link) { %><p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p><% } %>
+  </article>
+</main>
+<%- include('../partials/website-footer') %>
