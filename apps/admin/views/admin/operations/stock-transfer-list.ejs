@@ -1,0 +1,29 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <% if (data.canCreate) { %><a class="button" href="<%= transferPath %>/moi">Tạo phiếu chuyển kho</a><% } %>
+</div>
+<% if (data.alerts) { %><p class="alert"><a class="inline-link" href="<%= transferPath %>?status=DISCREPANCY"><%= data.alerts %> phiếu lệch cần đối chiếu</a></p><% } %>
+<form class="panel filter" method="get" action="<%= transferPath %>">
+  <label>Trạng thái <select name="status">
+    <option value="">Tất cả</option>
+    <% for (const [code,label] of Object.entries(transferStatuses)) { %>
+      <option value="<%= code %>" <%= data.status===code?'selected':'' %>><%= label %></option>
+    <% } %>
+  </select></label>
+  <button type="submit">Lọc</button>
+</form>
+<section class="panel stack">
+  <% if (data.rows.length) { %><div class="table-scroll"><table>
+    <thead><tr><th>Phiếu / Lý do</th><th>Kho gửi</th><th>Kho nhận</th><th class="numeric">Số SKU</th><th>Ngày tạo</th><th>Trạng thái</th></tr></thead>
+    <tbody><% for (const row of data.rows) { %><tr>
+      <td class="wrap-anywhere"><a class="inline-link" href="<%= transferPath %>/<%= row.id %>"><%= row.reference %></a></td>
+      <td><%= row.source.name %><br><small class="muted"><%= row.source.branch.name %></small></td>
+      <td><%= row.destination.name %><br><small class="muted"><%= row.destination.branch.name %></small></td>
+      <td class="numeric"><%= row._count.lines %></td><td><%= formatDate(row.createdAt) %></td>
+      <td><strong><%= transferStatuses[row.status] %></strong></td>
+    </tr><% } %></tbody>
+  </table></div><% } else { %><p class="muted">Không có phiếu chuyển kho phù hợp.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

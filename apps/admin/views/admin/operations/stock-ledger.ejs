@@ -20,7 +20,9 @@
       <td><%= formatDate(row.createdAt) %></td><td><%= row.sku.code %> · <%= row.sku.name %></td>
       <td><%= movementTypes[row.type] %></td><td class="numeric"><%= row.quantity %> <%= orderUnits[row.sku.baseUnit] %></td>
       <td><%= row.actor?.name??'Hệ thống' %></td><td class="wrap-anywhere"><%= row.reason??'—' %><br>
-        <% if (row.receiptId) { %>
+        <% if (row.transferId) { %>
+          <a class="inline-link" href="/quan-tri/van-hanh/kho/chuyen-kho/<%= row.transferId %>">Xem phiếu chuyển kho</a>
+        <% } else if (row.receiptId) { %>
           <a class="inline-link" href="/quan-tri/van-hanh/kho/nhap?warehouseId=<%= row.warehouseId %>&amp;receiptId=<%= row.receiptId %>">Xem phiếu nhập</a>
         <% } else if (row.worksheet) { %>
           <a class="inline-link" href="/quan-tri/van-hanh/kho/<%= row.worksheet.kind==='COUNT'?'kiem-kho':'dieu-chinh' %>/<%= row.worksheetId %>">Xem phiếu <%= row.worksheet.kind==='COUNT'?'kiểm kho':'điều chỉnh' %></a>

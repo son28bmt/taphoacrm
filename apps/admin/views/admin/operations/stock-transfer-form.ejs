@@ -1,0 +1,51 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const sourceId=warehouses.sources.some(row=>row.id===draft.sourceId)?draft.sourceId:warehouses.sources[0]?.id; %>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <a class="button secondary" href="<%= transferPath %>">Danh sách phiếu</a>
+</div>
+<% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+<% if (!sourceId||warehouses.destinations.length<2) { %>
+  <p class="panel muted"><%= sourceId?'Cần ít nhất hai kho để lập phiếu chuyển kho.':'Bạn cần được phân quyền tại một kho gửi để lập phiếu.' %></p>
+<% } else { %>
+  <script type="module" src="/public/js/stock-transfer.js?v=1"></script>
+  <form method="post" action="<%= transferPath %>/moi" class="stack" data-transfer data-lookup="<%= transferPath %>/mat-hang"
+        data-limit="<%= limit %>" data-units="<%= JSON.stringify(orderUnits) %>" data-lines="<%= JSON.stringify(lines) %>">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>">
+    <input type="hidden" name="requestKey" value="<%= requestKey %>">
+    <input type="hidden" name="lines">
+    <section class="panel form-grid">
+      <label>Kho gửi <select name="sourceId" required>
+        <% for (const row of warehouses.sources) { %><option value="<%= row.id %>" <%= row.id===sourceId?'selected':'' %>><%= row.branch.name %> · <%= row.name %></option><% } %>
+      </select></label>
+      <label>Kho nhận <select name="destinationId" required>
+        <option value="">Chọn kho nhận</option>
+        <% for (const row of warehouses.destinations) { %>
+          <option value="<%= row.id %>" <%= row.id===sourceId?'disabled':row.id===draft.destinationId?'selected':'' %>><%= row.branch.name %> · <%= row.name %></option>
+        <% } %>
+      </select></label>
+      <label>Số chứng từ hoặc lý do <input name="reference" value="<%= draft.reference||'' %>" minlength="3" maxlength="120" required></label>
+    </section>
+    <section class="panel stack">
+      <div class="section-head">
+        <h2>Mặt hàng chuyển</h2>
+        <span class="muted"><strong data-transfer-count>0</strong> mặt hàng</span>
+      </div>
+      <%- include('sku-picker',{categories,shortcut:false}) %>
+      <p class="receipt-announcement" data-transfer-feedback aria-live="polite"></p>
+      <p class="muted" data-transfer-empty>Chọn các mặt hàng từ kho gửi.</p>
+      <div class="table-scroll receipt-lines" data-transfer-table hidden><table>
+        <thead><tr><th>Mặt hàng</th><th>ĐVT</th><th class="numeric">Khả dụng</th><th class="numeric">Số lượng chuyển</th><th>Thao tác</th></tr></thead>
+        <tbody data-transfer-lines></tbody>
+      </table></div>
+      <template data-transfer-template><tr>
+        <td><strong data-name></strong><small class="muted" data-code></small></td>
+        <td data-unit></td><td class="numeric" data-available></td>
+        <td class="numeric"><input data-quantity inputmode="decimal" maxlength="16" required></td>
+        <td><button type="button" class="secondary receipt-remove" data-remove>×</button></td>
+      </tr></template>
+    </section>
+    <div class="actions"><button type="submit" disabled>Lưu phiếu đang soạn</button></div>
+  </form>
+<% } %>
+</main></div></div></body></html>

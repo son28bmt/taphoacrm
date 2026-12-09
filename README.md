@@ -73,6 +73,10 @@ Xem [hướng dẫn VPS Linux](deploy/README.md) để cấu hình hai dịch v�
 
 ## Kiểm kho và danh mục sản phẩm
 
+- Vào **Kho và giao nhận → Chuyển kho** để chọn kho gửi, kho nhận và nhiều SKU đang được quản lý tại kho gửi. Phiếu **Đang soạn** chưa tác động đến tồn. **Xác nhận gửi** trừ tồn khả dụng tại kho gửi và chuyển phiếu sang **Đã gửi**.
+- Kho nhận ghi số đếm thực tế theo đơn vị cơ sở. Nhận đủ sẽ cộng tồn tại kho nhận. Khi nhận thiếu, kho nhận được cộng số đã nhận và phiếu xuất hiện trong danh sách **Lệch cần đối chiếu** trên Tổng quan. Kho gửi kiểm lại và xác nhận số hàng còn tại kho hoặc đã quay về để cộng lại đúng số đó. Phần nhận thừa được ghi trên phiếu để kiểm tra riêng.
+- Admin xử lý được ở cả hai kho. Nhân viên kho thực hiện thao tác theo kho được phân quyền. Có thể mở phiếu gốc từ **Sổ biến động kho** để đối chiếu các lần xuất, nhập và hoàn.
+
 - Vào **Kho và giao nhận → Kiểm kho** để chọn kho, ghi số thực đếm và xem chênh lệch theo SKU. Số thực đếm gồm hàng cách ly còn trong kho. Có thể lưu nháp và mở lại. **Cân bằng kho** tạo biến động tăng hoặc giảm, đồng thời kiểm tra tồn sổ có thay đổi và bảo vệ số lượng đang giữ, đang cách ly.
 - **Điều chỉnh tồn** cho phép ghi nhiều SKU trên một phiếu với lý do chung và nghiệp vụ riêng theo dòng. Sổ biến động liên kết về phiếu gốc. Ô danh mục có thể dùng khi chọn hàng cho phiếu nhập, kiểm kho và đơn bán trực tiếp.
 - **Hàng hóa → Sản phẩm** hiển thị tồn sổ và tồn khả dụng theo chi nhánh. Trạng thái bán của SKU điều khiển luồng lập đơn, còn trạng thái Website được quản lý trong nội dung sản phẩm.

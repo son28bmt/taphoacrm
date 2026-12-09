@@ -108,6 +108,9 @@ enum StockMovementType {
   ADJUST_OUT
   QUARANTINE_RELEASE
   QUARANTINE_DISPOSE
+  TRANSFER_OUT
+  TRANSFER_IN
+  TRANSFER_RETURN
 }
 
 enum TripStatus {
@@ -299,6 +302,8 @@ model StockMovement {
   receipt      StockReceipt?     @relation(fields: [receiptId], references: [id], onDelete: Restrict)
   worksheetId  String?           @db.Char(36)
   worksheet    StockWorksheet?   @relation(fields: [worksheetId], references: [id], onDelete: Restrict)
+  transferId   String?           @db.Char(36)
+  transfer     StockTransfer?    @relation(fields: [transferId], references: [id], onDelete: Restrict)
   actorId      String?           @db.Char(36)
   actor        User?             @relation(fields: [actorId], references: [id], onDelete: Restrict)
   type         StockMovementType
@@ -309,6 +314,58 @@ model StockMovement {
   @@index([warehouseId, createdAt])
   @@index([receiptId])
   @@index([worksheetId])
+  @@index([transferId])
+}
+
+enum StockTransferStatus {
+  PREPARING
+  SENT
+  RECEIVED
+  DISCREPANCY
+  RECONCILED
+  CANCELLED
+}
+
+model StockTransfer {
+  id            String              @id @default(uuid()) @db.Char(36)
+  requestKey    String              @unique @db.Char(36)
+  fingerprint   String              @db.Char(64)
+  sourceId      String              @db.Char(36)
+  source        Warehouse           @relation("TransferSource", fields: [sourceId], references: [id], onDelete: Restrict)
+  destinationId String              @db.Char(36)
+  destination   Warehouse           @relation("TransferDestination", fields: [destinationId], references: [id], onDelete: Restrict)
+  actorId       String              @db.Char(36)
+  actor         User                @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  status        StockTransferStatus @default(PREPARING)
+  revision      Int                 @default(0)
+  reference     String              @db.VarChar(120)
+  receiptNote   String?             @db.VarChar(300)
+  resolution    String?             @db.VarChar(300)
+  createdAt     DateTime            @default(now())
+  sentAt        DateTime?
+  receivedAt    DateTime?
+  reconciledAt  DateTime?
+  lines         StockTransferLine[]
+  movements     StockMovement[]
+
+  @@index([sourceId, status, createdAt])
+  @@index([destinationId, status, createdAt])
+}
+
+model StockTransferLine {
+  transferId String        @db.Char(36)
+  transfer   StockTransfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  skuId      String        @db.Char(36)
+  sku        InventorySku  @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  code       String        @db.VarChar(80)
+  name       String        @db.VarChar(180)
+  baseUnit   OrderUnit
+  quantity   Decimal       @db.Decimal(18, 3)
+  received   Decimal?      @db.Decimal(18, 3)
+  returned   Decimal?      @db.Decimal(18, 3)
+
+  @@id([transferId, skuId])
+  @@index([skuId])
 }
 
 enum StockReceiptType {
@@ -674,6 +731,8 @@ model Warehouse {
   stockMovements StockMovement[]
   stockReceipts StockReceipt[]
   stockWorksheets StockWorksheet[]
+  outgoingTransfers StockTransfer[] @relation("TransferSource")
+  incomingTransfers StockTransfer[] @relation("TransferDestination")
   deliveryTrips DeliveryTrip[]
 
   @@unique([branchId, code])
@@ -742,6 +801,7 @@ model InventorySku {
   stockBalances StockBalance[]
   stockMovements StockMovement[]
   standardCost   SkuStandardCost?
+  transferLines  StockTransferLine[]
 }
 
 model SkuStandardCost {
@@ -806,6 +866,7 @@ model User {
   stockMovements StockMovement[]
   stockReceipts StockReceipt[]
   stockWorksheets StockWorksheet[] @relation("WorksheetCreator")
+  stockTransfers StockTransfer[]
   postedStockWorksheets StockWorksheet[] @relation("WorksheetPoster")
   stockIssues StockIssue[]
   deliveryTrips DeliveryTrip[]

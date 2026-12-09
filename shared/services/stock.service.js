@@ -23,7 +23,8 @@ const lineOrder=[{skuId:'asc'},{id:'asc'}];
 export const adjustmentTypes={ADJUST_IN:'Điều chỉnh tăng tồn',ADJUST_OUT:'Điều chỉnh giảm tồn',
   QUARANTINE_RELEASE:'Đưa hàng cách ly về tồn bán được',QUARANTINE_DISPOSE:'Loại bỏ hàng cách ly'};
 export const movementTypes={OPENING:'Tồn đầu kỳ',RECEIPT:'Nhập hàng',HOLD:'Giữ hàng',RELEASE:'Giải phóng',ISSUE:'Xuất hàng',
-  RETURN_SELLABLE:'Hoàn có thể bán',RETURN_QUARANTINE:'Hoàn cách ly',EXPIRE:'Hết hạn giữ',...adjustmentTypes};
+  RETURN_SELLABLE:'Hoàn có thể bán',RETURN_QUARANTINE:'Hoàn cách ly',EXPIRE:'Hết hạn giữ',
+  TRANSFER_OUT:'Xuất chuyển kho',TRANSFER_IN:'Nhập chuyển kho',TRANSFER_RETURN:'Hoàn về kho gửi',...adjustmentTypes};
 const adjustment=receipt.extend({type:z.enum(Object.keys(adjustmentTypes)),reason:reasonText});
 
 function stockReceiptReason(value) {
@@ -92,9 +93,7 @@ async function recordReceiptMovement(tx,actor,data) {
   if (data.type==='OPENING') {
     await tx.stockBalance.create({data:{warehouseId,skuId,onHand:quantity}});
   } else {
-    await tx.$executeRaw`INSERT INTO \`StockBalance\` (warehouseId,skuId,onHand,held)
-      VALUES (${warehouseId},${skuId},${quantity},0)
-      ON DUPLICATE KEY UPDATE onHand=onHand+CAST(${quantity} AS DECIMAL(18,3))`;
+    await increaseStock(tx,warehouseId,skuId,quantity);
   }
   await audit(tx,actor,'NPP_STOCK_'+data.type,movement.id,{actingRole:'WAREHOUSE',warehouseId,skuId,quantity,
     ...(data.receiptId?{receiptId:data.receiptId}:{})});
@@ -168,8 +167,9 @@ export async function findStockReceiptSkus(db,actor,query,{includeInactive=false
   const skus=await db.inventorySku.findMany({where:{...skuLookupWhere(filter),...(includeInactive?{}:{active:true}),
     ...(warehouseOnly?{stockBalances:{some:{warehouseId}}}:{})},
     orderBy:[{code:'asc'},{id:'asc'}],skip:offset,take:skuLookupLimit,select:{...receiptSkuFields,
-      stockBalances:{where:{warehouseId},select:{onHand:true}}}});
-  return skus.map(({stockBalances,...sku})=>({...sku,onHand:stockBalances[0]?.onHand.toString()??'0',inWarehouse:stockBalances.length>0}));
+    stockBalances:{where:{warehouseId},select:{onHand:true,held:true,quarantined:true}}}});
+  return skus.map(({stockBalances:[balance],...sku})=>({...sku,onHand:balance?.onHand.toString()??'0',inWarehouse:Boolean(balance),
+    available:balance?.onHand.minus(balance.held).minus(balance.quarantined).toString()??'0'}));
 }
 
 export async function saveStockReceipt(db,actor,body) {
@@ -224,17 +224,24 @@ export async function saveStockReceipt(db,actor,body) {
   }
 }
 
+export function increaseStock(tx,warehouseId,skuId,quantity) {
+  return tx.$executeRaw`INSERT INTO \`StockBalance\` (warehouseId,skuId,onHand,held,quarantined)
+    VALUES (${warehouseId},${skuId},${quantity},0,0)
+    ON DUPLICATE KEY UPDATE onHand=onHand+CAST(${quantity} AS DECIMAL(18,3))`;
+}
+
+export function decreaseAvailableStock(tx,warehouseId,skuId,quantity) {
+  return tx.$executeRaw`UPDATE \`StockBalance\` SET onHand=onHand-CAST(${quantity} AS DECIMAL(18,3))
+    WHERE warehouseId=${warehouseId} AND skuId=${skuId} AND onHand-held-quarantined>=CAST(${quantity} AS DECIMAL(18,3))`;
+}
+
 export async function recordStockAdjustment(tx,actor,data) {
   const {warehouseId,skuId,quantity,type}=data;
   const movement=await tx.stockMovement.create({data:{...data,actorId:actor.id}});
   if (type==='ADJUST_IN') {
-    await tx.$executeRaw`
-      INSERT INTO \`StockBalance\` (warehouseId,skuId,onHand,held,quarantined)
-      VALUES (${warehouseId},${skuId},${quantity},0,0)
-      ON DUPLICATE KEY UPDATE onHand=onHand+CAST(${quantity} AS DECIMAL(18,3))`;
+    await increaseStock(tx,warehouseId,skuId,quantity);
   } else if (type==='ADJUST_OUT') {
-    const changed=await tx.$executeRaw`UPDATE \`StockBalance\` SET onHand=onHand-CAST(${quantity} AS DECIMAL(18,3))
-      WHERE warehouseId=${warehouseId} AND skuId=${skuId} AND onHand-held-quarantined>=CAST(${quantity} AS DECIMAL(18,3))`;
+    const changed=await decreaseAvailableStock(tx,warehouseId,skuId,quantity);
     if (!changed) throw new HttpError(409,'Số giảm vượt tồn khả dụng sau khi trừ hàng giữ và cách ly.');
   } else {
     const changed=await tx.stockBalance.updateMany({where:{warehouseId,skuId,quarantined:{gte:quantity}},data:{

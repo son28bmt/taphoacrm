@@ -21,12 +21,20 @@ import { addExpense,cancelExpense,financePage,skuCosts,updateSkuCost } from '../
 import { listCustomers } from '../../../../shared/services/customers.service.js';
 import { forbidden } from '../../../../shared/utils/http-error.js';
 import { worksheets } from '../controllers/stock-worksheets.controller.js';
+import { stockTransferDetail,stockTransferForm,stockTransferLookup,stockTransfers,submitStockTransfer,updateStockTransfer } from '../controllers/stock-transfers.controller.js';
 
 export const operationsRoutes=Router();
 const setup='/van-hanh/thiet-lap';
 const orders='/van-hanh/don-ban';
 const orderRoot='/quan-tri'+orders;
 const stock='/van-hanh/kho';
+const transfers=stock+'/chuyen-kho';
+operationsRoutes.get(transfers,authenticate,stockTransfers);
+operationsRoutes.get(transfers+'/moi',authenticate,stockTransferForm);
+operationsRoutes.get(transfers+'/mat-hang',authenticate,stockTransferLookup);
+operationsRoutes.get(transfers+'/:id',authenticate,stockTransferDetail);
+operationsRoutes.post(transfers+'/moi',authenticate,verifyCsrf,submitStockTransfer);
+operationsRoutes.post(transfers+'/:id/:action',authenticate,verifyCsrf,updateStockTransfer);
 for (const [kind,segment] of [['COUNT','kiem-kho'],['ADJUST','dieu-chinh']]) {
   const flow=worksheets(kind,segment);
   const base=stock+'/'+segment;

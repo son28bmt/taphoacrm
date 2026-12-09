@@ -1,0 +1,96 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<%
+  const {row,canSend,canReceive}=data;
+  const detailPath=transferPath+'/'+row.id;
+  const reconcile=row.status==='DISCREPANCY'&&canSend;
+  const receive=row.status==='SENT'&&canReceive;
+  const shortages=row.lines.filter(line=>line.received?.lt(line.quantity));
+  const excess=row.lines.some(line=>line.received?.gt(line.quantity));
+  const countLink='/quan-tri/van-hanh/kho/kiem-kho/moi?warehouseId='+row.sourceId;
+%>
+<div class="section-head admin-page-head">
+  <h1><%= pageTitle %></h1>
+  <a class="button secondary" href="<%= transferPath %>">Danh sách phiếu</a>
+</div>
+<% if (error) { %><p class="alert" role="alert"><%= error %></p><% } %>
+<section class="panel stack">
+  <div class="section-head">
+    <h2 class="wrap-anywhere"><%= row.reference %></h2>
+    <strong><%= transferStatuses[row.status] %></strong>
+  </div>
+  <dl class="facts">
+    <dt>Kho gửi</dt><dd><%= row.source.branch.name %> · <%= row.source.name %></dd>
+    <dt>Kho nhận</dt><dd><%= row.destination.branch.name %> · <%= row.destination.name %></dd>
+    <dt>Lập phiếu</dt><dd><%= row.actor.name %> · <%= formatDate(row.createdAt) %></dd>
+    <% if (row.sentAt) { %><dt>Thời điểm gửi</dt><dd><%= formatDate(row.sentAt) %></dd><% } %>
+    <% if (row.receivedAt) { %><dt>Thời điểm nhận</dt><dd><%= formatDate(row.receivedAt) %></dd><% } %>
+    <% if (row.receiptNote) { %><dt>Ghi chú khi nhận</dt><dd class="wrap-anywhere"><%= row.receiptNote %></dd><% } %>
+    <% if (row.reconciledAt) { %><dt>Thời điểm đối chiếu</dt><dd><%= formatDate(row.reconciledAt) %></dd><% } %>
+    <% if (row.resolution) { %><dt>Kết quả đối chiếu</dt><dd class="wrap-anywhere"><%= row.resolution %></dd><% } %>
+  </dl>
+</section>
+<% if (row.status==='DISCREPANCY') { %>
+  <p class="alert">Số thực nhận lệch so với phiếu. Hai kho cần kiểm đếm và đối chiếu. <% if (canSend&&shortages.length) { %><a class="inline-link" href="<%= countLink %>">Mở phiếu kiểm kho gửi</a> để lưu số đếm nháp. Ghi phần hàng tìm thấy trên phiếu chuyển kho để tránh cộng tồn hai lần.<% } %></p>
+<% } %>
+<% if (excess) { %><p class="notice">Phần nhận thừa cần kiểm tra riêng. Kho nhận đã ghi tối đa số gửi trên phiếu.</p><% } %>
+<section class="panel stack">
+  <h2>Mặt hàng chuyển</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Mặt hàng</th><th>ĐVT</th><th class="numeric"><%= row.sentAt?'Đã gửi':'Dự kiến gửi' %></th>
+      <% if (row.receivedAt) { %><th class="numeric">Thực nhận</th><th class="numeric">Chênh lệch</th><th class="numeric">Đã cộng kho nhận</th><% } %>
+      <% if (row.reconciledAt) { %><th class="numeric">Đã cộng lại kho gửi</th><% } %>
+    </tr></thead>
+    <tbody><% for (const line of row.lines) { const difference=line.received?.minus(line.quantity); %><tr>
+      <td><strong><%= line.name %></strong><br><small class="muted"><%= line.code %></small></td>
+      <td><%= orderUnits[line.baseUnit]||line.baseUnit %></td><td class="numeric"><%= line.quantity %></td>
+      <% if (difference) { %>
+        <td class="numeric"><%= line.received %></td>
+        <td class="numeric"><%= difference.isZero()?'0':(difference.isNegative()?'Thiếu ':'Thừa ')+difference.abs() %></td>
+        <td class="numeric"><%= line.received.lt(line.quantity)?line.received:line.quantity %></td>
+      <% } %>
+      <% if (row.reconciledAt) { %><td class="numeric"><%= line.returned??0 %></td><% } %>
+    </tr><% } %></tbody>
+  </table></div>
+</section>
+<% if (row.status==='PREPARING'&&canSend) { %>
+  <section class="panel stack">
+    <p>Xác nhận gửi khi hàng đã xuất khỏi kho. Hệ thống sẽ trừ tồn khả dụng tại kho gửi.</p>
+    <div class="actions">
+      <form method="post" action="<%= detailPath %>/gui" data-confirm="Xác nhận hàng đã xuất khỏi kho gửi?">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+        <button type="submit">Xác nhận gửi</button>
+      </form>
+      <form method="post" action="<%= detailPath %>/huy" data-confirm="Hủy phiếu đang soạn?">
+        <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+        <button class="secondary" type="submit">Hủy phiếu</button>
+      </form>
+    </div>
+  </section>
+<% } %>
+<% if (receive||reconcile) { %>
+  <form class="panel stack" method="post" action="<%= detailPath %>/<%= receive?'nhan':'doi-chieu' %>">
+    <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= row.revision %>">
+    <h2><%= receive?'Xác nhận hàng thực nhận':'Ghi kết quả đối chiếu' %></h2>
+    <p class="muted"><%= receive
+      ?'Nhập số đếm thực tế cho từng mặt hàng, kể cả 0. Nếu có chênh lệch, ghi lý do để hai kho đối chiếu.'
+      :'Nhập phần hàng thiếu đã kiểm thấy còn tại kho gửi hoặc đã quay về kho gửi. Nếu đã xác định mất hàng, nhập 0 cho phần không thu hồi và ghi rõ cách xử lý.' %></p>
+    <% const rows=receive?row.lines:shortages; if (rows.length) { %>
+      <div class="table-scroll receipt-lines"><table>
+        <thead><tr><th>Mặt hàng</th><th>ĐVT</th><th class="numeric"><%= receive?'Đã gửi':'Đang thiếu' %></th>
+          <th class="numeric"><%= receive?'Thực nhận':'Thực có tại kho gửi' %></th></tr></thead>
+        <tbody><% for (const line of rows) { const field='qty_'+line.skuId; %><tr>
+          <td><strong><%= line.name %></strong><br><small class="muted"><%= line.code %></small></td>
+          <td><%= orderUnits[line.baseUnit]||line.baseUnit %></td>
+          <td class="numeric"><%= receive?line.quantity:line.quantity.minus(line.received) %></td>
+          <td class="numeric"><input name="<%= field %>" value="<%= draft[field]??'' %>" required inputmode="decimal" maxlength="16"
+            pattern="[0-9]{1,12}([.,][0-9]{1,3})?" aria-label="<%= (receive?'Thực nhận ':'Thực có tại kho gửi ')+line.name %>"></td>
+        </tr><% } %></tbody>
+      </table></div>
+    <% } %>
+    <label><%= receive?'Lý do chênh lệch / Ghi chú':'Kết quả và cách xử lý' %>
+      <textarea name="note" rows="2" maxlength="300" <%= reconcile?'required minlength=3':'' %>><%= draft.note||'' %></textarea>
+    </label>
+    <div class="actions"><button type="submit"><%= receive?'Xác nhận nhận hàng':'Hoàn tất đối chiếu' %></button></div>
+  </form>
+<% } %>
+</main></div></div></body></html>

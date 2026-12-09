@@ -11,6 +11,9 @@
     <div class="actions"><a class="button" href="/quan-tri/van-hanh/don-ban/truc-tiep">Lập đơn bán</a></div>
   <% } %>
 </div>
+<% if (transferAlerts) { %>
+  <p class="alert"><a class="inline-link" href="/quan-tri/van-hanh/kho/chuyen-kho?status=DISCREPANCY">Có <%= transferAlerts %> phiếu chuyển kho lệch cần đối chiếu</a></p>
+<% } %>
 <form method="get" class="panel filter">
   <label>Từ ngày <input name="from" type="date" value="<%= data.filter.from || '' %>"></label>
   <label>Đến ngày <input name="to" type="date" value="<%= data.filter.to || '' %>"></label>
