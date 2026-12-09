@@ -39,7 +39,7 @@ if (receiptForm) {
     params:()=>({warehouseId:warehouse.value}),
     hasSku:id=>[...lines.rows].some(row=>row.querySelector('input[name="skuId[]"]').value===id),
     remaining:()=>limit-lines.rows.length,
-    metadata:sku=>sku.code+' · Tồn '+decimal.format(Number(sku.onHand))+' '+(labels[sku.baseUnit]||sku.baseUnit),
+    metadata:sku=>sku.code+' · '+(sku.inWarehouse?'Tồn '+decimal.format(Number(sku.onHand))+' '+(labels[sku.baseUnit]||sku.baseUnit):'Chưa có tại kho'),
     onAdd:items=>{
       for (const sku of items) selectSku(sku);
       notice.textContent='Đã thêm '+items.length+' mặt hàng.';

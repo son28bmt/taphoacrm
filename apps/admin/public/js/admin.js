@@ -31,6 +31,18 @@ for (let group=currentMenuItem?.link.closest('details');group;group=group.parent
 }
 
 const tableScrolls=document.querySelectorAll('.table-scroll');
+const productFilter=document.getElementById('product-filter');
+if (productFilter) {
+  const {branchId,warehouseId}=productFilter.elements;
+  function syncWarehouses() {
+    for (const option of warehouseId.options) {
+      option.disabled=option.hidden=Boolean(option.value&&branchId.value&&option.dataset.branch!==branchId.value);
+      if (option.selected&&option.disabled) warehouseId.value='';
+    }
+  }
+  branchId.addEventListener('change',syncWarehouses);
+  syncWarehouses();
+}
 for (const thumbnail of document.querySelectorAll('[data-product-thumbnail]')) {
   const showFallback=()=>{ thumbnail.hidden=true; thumbnail.nextElementSibling.hidden=false; };
   thumbnail.addEventListener('error',showFallback,{once:true});

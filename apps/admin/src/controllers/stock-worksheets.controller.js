@@ -28,7 +28,8 @@ export function worksheets(kind,segment) {
         pager:links(root,req.query,data.page,data.hasNext)});
     },
     form:(req,res)=>render(req,res),
-    lookup:async(req,res)=>res.json(await findStockReceiptSkus(req.app.locals.db,req.actor,req.query,{includeInactive:true})),
+    lookup:async(req,res)=>res.json(await findStockReceiptSkus(req.app.locals.db,req.actor,req.query,
+      {includeInactive:true,warehouseOnly:kind==='COUNT'})),
     save:async(req,res)=>{
       try {
         const entry=await saveWorksheet(req.app.locals.db,req.actor,kind,req.body);

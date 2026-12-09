@@ -54,7 +54,7 @@ export async function stockWorkspace(db,actor,query) {
     db.salesOrder.findMany({where:{...scope,branchId:warehouse.branchId,status:'APPROVED'},
       select:{id:true,destination:true,holdStatus:true,holdExpiresAt:true,deliveryOn:true,lines:{select:{baseQuantity:true,issuedQuantity:true,retryQuantity:true}}},
       orderBy:[{deliveryOn:'asc'},{id:'asc'}],take:50}),
-    db.inventorySku.findMany({where:{active:true,...(q?{OR:[{code:{contains:q}},{name:{contains:q}}]}:{})},
+    db.inventorySku.findMany({where:{active:true,stockBalances:{some:scope},...(q?{OR:[{code:{contains:q}},{name:{contains:q}}]}:{})},
       orderBy:{code:'asc'},take:100})
   ]);
   return {warehouse,warehouses,q:q||'',balances,movements,orders,skus};
@@ -148,7 +148,8 @@ export async function stockReceiptForm(db,actor,{warehouseId='',rows=[],receiptI
   const grants=await warehouseGrants(db,actor);
   const warehouses=await db.warehouse.findMany({where:{id:{in:grants.map(grant=>grant.warehouseId)}},
     include:{branch:{select:{name:true}}},orderBy:[{name:'asc'},{id:'asc'}]});
-  const warehouse=warehouses.find(item=>item.id===warehouseId)??warehouses[0]??null;
+  const warehouse=warehouseId?warehouses.find(item=>item.id===warehouseId):warehouses[0]??null;
+  if (warehouseId&&!warehouse) throw forbidden();
   const ids=rows.map(row=>row.skuId).filter(id=>uuid.safeParse(id).success);
   const [skus,saved,categories]=await Promise.all([
     ids.length?db.inventorySku.findMany({where:{id:{in:ids}},select:receiptSkuFields}):[],
@@ -160,14 +161,15 @@ export async function stockReceiptForm(db,actor,{warehouseId='',rows=[],receiptI
   return {warehouse,warehouses,saved,categories,rows:rows.map(row=>({...row,sku:catalogue.get(row.skuId)}))};
 }
 
-export async function findStockReceiptSkus(db,actor,query,{includeInactive=false}={}) {
+export async function findStockReceiptSkus(db,actor,query,{includeInactive=false,warehouseOnly=false}={}) {
   const {warehouseId,offset,...filter}=parse(z.object({warehouseId:uuid,...skuLookupInput}),query);
   const grants=await warehouseGrants(db,actor);
   if (!grants.some(grant=>grant.warehouseId===warehouseId)) throw forbidden();
-  const skus=await db.inventorySku.findMany({where:{...skuLookupWhere(filter),...(includeInactive?{}:{active:true})},
+  const skus=await db.inventorySku.findMany({where:{...skuLookupWhere(filter),...(includeInactive?{}:{active:true}),
+    ...(warehouseOnly?{stockBalances:{some:{warehouseId}}}:{})},
     orderBy:[{code:'asc'},{id:'asc'}],skip:offset,take:skuLookupLimit,select:{...receiptSkuFields,
       stockBalances:{where:{warehouseId},select:{onHand:true}}}});
-  return skus.map(({stockBalances,...sku})=>({...sku,onHand:stockBalances[0]?.onHand.toString()??'0'}));
+  return skus.map(({stockBalances,...sku})=>({...sku,onHand:stockBalances[0]?.onHand.toString()??'0',inWarehouse:stockBalances.length>0}));
 }
 
 export async function saveStockReceipt(db,actor,body) {

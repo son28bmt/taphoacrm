@@ -58,7 +58,7 @@ if (form) {
     params:()=>({warehouseId:form.elements.warehouseId.value}),
     hasSku:id=>entries.has(id),
     remaining:()=>limit-entries.size,
-    metadata:sku=>sku.code+' · Tồn '+format.format(Number(sku.onHand))+' '+(units[sku.baseUnit]||sku.baseUnit),
+    metadata:sku=>sku.code+' · '+(sku.inWarehouse?'Tồn '+format.format(Number(sku.onHand))+' '+(units[sku.baseUnit]||sku.baseUnit):'Chưa có tại kho'),
     onAdd:items=>{
       for (const sku of items) add({...sku,skuId:sku.id,expected:sku.onHand,quantity:counting?'':'1'});
       refresh();

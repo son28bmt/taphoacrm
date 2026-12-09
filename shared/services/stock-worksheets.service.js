@@ -34,7 +34,6 @@ export async function worksheetList(db,actor,kind,query) {
 
 export async function worksheetForm(db,actor,kind,query,id) {
   const data=await stockReceiptForm(db,actor,{warehouseId:query.warehouseId});
-  if (query.warehouseId&&!data.warehouses.some(warehouse=>warehouse.id===query.warehouseId)) throw forbidden();
   const sheet=id?await db.stockWorksheet.findFirst({where:{id:parse(uuid,id),kind,
     warehouseId:{in:data.warehouses.map(warehouse=>warehouse.id)}},include:{actor:{select:{name:true}},postedBy:{select:{name:true}}}}):null;
   if (id&&!sheet) throw missing();
@@ -44,8 +43,10 @@ export async function worksheetForm(db,actor,kind,query,id) {
     const sku=await db.inventorySku.findUnique({where:{id:parse(uuid,query.skuId)},select:{id:true,code:true,name:true,baseUnit:true,
       stockBalances:{where:{warehouseId:warehouse.id},select:{onHand:true}}}});
     if (!sku) throw missing();
-    lines=[{skuId:sku.id,code:sku.code,name:sku.name,baseUnit:sku.baseUnit,expected:sku.stockBalances[0]?.onHand.toString()??'0',
-      quantity:kind==='COUNT'?'':'1',type:'ADJUST_IN',note:''}];
+    if (kind!=='COUNT'||sku.stockBalances.length) {
+      lines=[{skuId:sku.id,code:sku.code,name:sku.name,baseUnit:sku.baseUnit,expected:sku.stockBalances[0]?.onHand.toString()??'0',
+        quantity:kind==='COUNT'?'':'1',type:'ADJUST_IN',note:''}];
+    }
   }
   return {...data,sheet,warehouse,lines,seedSkuId:!sheet?query.skuId:undefined};
 }
@@ -80,11 +81,13 @@ export async function saveWorksheet(db,actor,kind,body) {
       if (previous?.postedAt||previous?.fingerprint===fingerprint&&intent==='draft') return previous;
       if (previous&&previous.revision!==revision) throw new HttpError(409,'Phiếu đã được cập nhật. Mở lại phiếu để xem dữ liệu mới.');
       if (!previous&&revision!==0) throw missing();
-      const skus=await tx.inventorySku.findMany({where:{id:{in:lines.map(line=>line.skuId)}},select:{id:true,code:true,name:true,baseUnit:true}});
+      const skus=await tx.inventorySku.findMany({where:{id:{in:lines.map(line=>line.skuId)}},select:{id:true,code:true,name:true,baseUnit:true,
+        stockBalances:{where:{warehouseId},select:{skuId:true}}}});
       const byId=new Map(skus.map(sku=>[sku.id,sku]));
       if (byId.size!==lines.length) throw new HttpError(400,'Có mặt hàng không còn trong danh mục.');
       const savedLines=lines.map(line=>{
-        const {code,name,baseUnit}=byId.get(line.skuId);
+        const {code,name,baseUnit,stockBalances}=byId.get(line.skuId);
+        if (kind==='COUNT'&&!stockBalances.length) throw new HttpError(400,code+' chưa có tại kho đã chọn. Hãy nhập kho hoặc điều chỉnh tăng tồn trước.');
         const delta=kind==='COUNT'&&line.quantity!==''?new Prisma.Decimal(line.quantity).minus(line.expected).toString():null;
         return {...line,code,name,baseUnit,delta};
       });
@@ -103,8 +106,7 @@ export async function saveWorksheet(db,actor,kind,body) {
           let quantity=new Prisma.Decimal(line.quantity);
           let type=line.type;
           if (kind==='COUNT') {
-            await tx.$executeRaw`INSERT INTO \`StockBalance\` (warehouseId,skuId,onHand,held,quarantined)
-              VALUES (${warehouseId},${line.skuId},0,0,0) ON DUPLICATE KEY UPDATE onHand=onHand`;
+            await tx.$queryRaw`SELECT skuId FROM StockBalance WHERE warehouseId=${warehouseId} AND skuId=${line.skuId} FOR UPDATE`;
             const balance=await tx.stockBalance.findUniqueOrThrow({where:{warehouseId_skuId:{warehouseId,skuId:line.skuId}}});
             if (!balance.onHand.eq(line.expected)) throw new HttpError(409,line.code+' đã phát sinh biến động. Chọn lại dòng và kiểm đếm trước khi cân bằng.');
             if (quantity.lt(balance.held.plus(balance.quarantined))) {

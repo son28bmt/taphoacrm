@@ -208,13 +208,17 @@ export async function directOrderForm(db,actor,rawCustomer) {
 
 export async function directSkuOptions(db,actor,rawCustomer,query) {
   const id=parse(uuid,rawCustomer);
-  const {offset,...filter}=parse(z.object(skuLookupInput),query);
-  await orderGrants(db,actor,['SALES']);
+  const {offset,warehouseId,...filter}=parse(z.object({...skuLookupInput,warehouseId:uuid.optional()}),query);
+  const grants=await orderGrants(db,actor,['SALES']);
   const customer=await buyerForDirectOrder(db,actor,id);
-  const items=await db.inventorySku.findMany({where:{active:true,...skuLookupWhere(filter)},
+  if (warehouseId&&!await db.warehouse.count({where:{id:warehouseId,branchId:{in:grants.map(grant=>grant.branchId)}}})) throw forbidden();
+  const balanceScope={warehouseId};
+  const items=await db.inventorySku.findMany({where:{active:true,...skuLookupWhere(filter),
+    ...(warehouseId?{stockBalances:{some:balanceScope}}:{})},
     orderBy:{code:'asc'},skip:offset,take:skuLookupLimit,select:{id:true,code:true,name:true,baseUnit:true,units:{select:{unit:true,factor:true}},
+      ...(warehouseId?{stockBalances:{where:balanceScope,select:{onHand:true,held:true,quarantined:true}}}:{}),
       content:{select:{groupPrices:true,...minimumFields}}}});
-  return items.map(({content,units,...item})=>{
+  return items.map(({content,units,stockBalances,...item})=>{
     const reference=catalogPrice({content,units},customer.priceGroup);
     const prices={};
     const minimumUnit=units.find(entry=>entry.unit===content?.orderUnit);
@@ -226,7 +230,9 @@ export async function directSkuOptions(db,actor,rawCustomer,query) {
         if (unitPrice.safeParse(suggested).success) prices[unit]=suggested;
       }
     }
+    const balance=stockBalances?.[0];
     return {...item,units:units.map(({unit})=>({unit})),prices,minimumQuantities,
+      ...(balance?{available:balance.onHand.minus(balance.held).minus(balance.quarantined).toString()}:{}),
       price:content?.groupPrices?.[customer.priceGroup]??content?.groupPrices?.STANDARD??null};
   });
 }
@@ -259,13 +265,14 @@ export async function createDirectOrder(db,actor,rawCustomer,body) {
         buyerForDirectOrder(tx,actor,id),tx.warehouse.findFirst({where:{id:data.warehouseId,branchId:grant.branchId}}),
         tx.customerDeliveryPoint.findFirst({where:{id:data.deliveryPointId,branchId:grant.branchId,customerId:id}}),
         tx.inventorySku.findMany({where:{id:{in:entries.map(entry=>entry.skuId)},active:true},
-          include:{units:true,content:{select:minimumFields}}})
+          include:{units:true,content:{select:minimumFields},stockBalances:{where:{warehouseId:data.warehouseId},select:{skuId:true}}}})
       ]);
       if (!warehouse||!point) throw new HttpError(400,'Kho hoặc điểm giao không hợp lệ.');
       const lines=entries.map(({skuId,unit,quantity,price,discountPercent},position)=>{
         const sku=skus.find(item=>item.id===skuId);
         const conversion=sku?.units.find(item=>item.unit===unit);
         if (!conversion) throw new HttpError(400,'SKU hoặc quy đổi đơn vị không còn khả dụng.');
+        if (!sku.stockBalances.length) throw new HttpError(400,sku.code+' chưa có tại kho xuất đã chọn.');
         verifyMinimum(sku,sku.code,quantity,conversion.factor);
         return {skuId,skuCode:sku.code,title:sku.name,quantity,unit,discountPercent,unitPrice:price,baseUnit:sku.baseUnit,
           factor:conversion.factor,baseQuantity:conversion.factor.mul(quantity),position};

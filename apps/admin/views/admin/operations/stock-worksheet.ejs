@@ -41,7 +41,7 @@
         <div class="section-head"><h2>Mặt hàng trên phiếu</h2><strong class="muted" data-sheet-count>0 SKU</strong></div>
         <%- include('sku-picker',{categories,shortcut:false}) %>
         <p class="muted sales-search-status" data-sheet-message role="status"></p>
-        <p class="sales-empty muted" data-sheet-empty>Chọn mặt hàng để bắt đầu.</p>
+        <p class="sales-empty muted" data-sheet-empty><%= counting?'Chọn mặt hàng đã có tại kho để kiểm đếm.':'Chọn mặt hàng để bắt đầu.' %></p>
         <ul class="worksheet-lines" data-sheet-lines aria-label="Mặt hàng trên phiếu"></ul>
         <template data-sheet-template>
           <li class="worksheet-line">
@@ -68,7 +68,7 @@
         </div>
       </section>
     </form>
-    <script type="module" src="/public/js/stock-worksheet.js?v=2"></script>
+    <script type="module" src="/public/js/stock-worksheet.js?v=3"></script>
   <% } %>
 <% } %>
 </main></div></div></body></html>

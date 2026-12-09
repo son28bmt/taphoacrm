@@ -29,7 +29,7 @@
       </table></div>
     </details>
   <% } %>
-  <script type="module" src="/public/js/stock-receipt.js?v=3"></script>
+  <script type="module" src="/public/js/stock-receipt.js?v=4"></script>
   <form method="post" action="<%= receiptPath %>" class="receipt-layout" data-receipt data-lookup="<%= receiptPath %>/mat-hang"
         data-max-lines="<%= maxLines %>" data-unit-labels="<%= JSON.stringify(orderUnits) %>">
     <input type="hidden" name="_csrf" value="<%= csrf() %>">

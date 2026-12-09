@@ -72,13 +72,33 @@ test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiế
   const categoryItems=(await keeper.get(path+'/mat-hang?warehouseId='+warehouse.id+'&categoryId='+category.id).expect(200)).body;
   assert.deepEqual(categoryItems.map(sku=>sku.id),[first.id]);
   const main=agent();
-  await login(main,admin);
+  const adminToken=await login(main,admin);
+  const receiptAtOther={...legacy,requestKey:randomUUID(),warehouseId:other.id,skuId:first.id,quantity:'21'};
+  await main.post('/api/v1/stock/receipts').set('X-CSRF-Token',adminToken).send(receiptAtOther).expect(201);
+  const warehouseLookup=path+'/mat-hang?warehouseId='+other.id+'&q=';
+  const {body:otherKnown}=await main.get(warehouseLookup+'TEST-GAO').expect(200);
+  const {body:otherNew}=await main.get(warehouseLookup+'TEST-MUOI').expect(200);
+  assert.deepEqual(otherKnown.map(row=>[row.code,row.onHand,row.inWarehouse]),[['TEST-GAO','21',true]]);
+  assert.deepEqual(otherNew.map(row=>[row.code,row.onHand,row.inWarehouse]),[['TEST-MUOI','0',false]]);
   await main.get('/quan-tri/noi-dung/muc/san-pham?branchId='+branch.id+'&stock=available').expect(200,/Khả dụng/).expect(/Gạo thơm/);
+  await main.get('/quan-tri/noi-dung/muc/san-pham?warehouseId='+other.id).expect(200).expect(({text})=>{
+    assert.match(text,new RegExp('warehouseId='+other.id));
+    assert.match(text,/TEST-GAO/);
+    assert.doesNotMatch(text,/TEST-MUOI/);
+  });
+  await main.get('/api/v1/stock?warehouseId='+other.id).expect(200).expect(({body:stock})=>{
+    assert.deepEqual(stock.balances.map(row=>[row.sku.code,row.onHand]),[['TEST-GAO','21']]);
+    assert.deepEqual(stock.skus.map(sku=>sku.code),['TEST-GAO']);
+  });
   const countPath='/quan-tri/van-hanh/kho/kiem-kho';
   const adjustPath='/quan-tri/van-hanh/kho/dieu-chinh';
   const submitSheet=(url,fields)=>keeper.post(url).type('form').send({_csrf:token,warehouseId:warehouse.id,...fields,lines:JSON.stringify(fields.lines)});
   const count={requestKey:randomUUID(),revision:0,intent:'draft',lines:[
     {skuId:first.id,expected:'4',quantity:'5'},{skuId:second.id,expected:'4',quantity:'2'}]};
+  const {body:countOptions}=await main.get(countPath+'/mat-hang?warehouseId='+other.id).expect(200);
+  assert.deepEqual(countOptions.map(row=>[row.code,row.onHand]),[['TEST-GAO','21']]);
+  await main.post(countPath+'/moi').type('form').send({...count,_csrf:adminToken,warehouseId:other.id,lines:JSON.stringify(count.lines)})
+    .expect(400,/TEST-MUOI chưa có tại kho/);
   await keeper.get(countPath+'/moi?warehouseId='+other.id).expect(403);
   await keeper.get(countPath+'/moi?skuId='+first.id).expect(200,/Thực đếm/);
   const draft=await submitSheet(countPath+'/moi',count).expect(303);
@@ -103,6 +123,7 @@ test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiế
   const single=await postBrowser({...body,requestKey:randomUUID(),type:'RECEIPT',skuId:[first.id],quantity:['100']}).expect(303);
   await keeper.get(single.headers.location).expect(200,/Đã ghi phiếu/);
   assert.equal((await db.stockBalance.findUniqueOrThrow({where:{warehouseId_skuId:{warehouseId:warehouse.id,skuId:first.id}}})).onHand.toString(),'108');
+  assert.equal((await db.stockBalance.findUniqueOrThrow({where:{warehouseId_skuId:{warehouseId:other.id,skuId:first.id}}})).onHand.toString(),'21');
 });
 
 test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi Sale',async t=>{
@@ -115,6 +136,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const otherBranch=await setup('branch',{code:'HN',name:'Chi nhánh Hà Nội'});
   const team=await setup('team',{code:'S1',name:'Đội bán hàng',branchId:branch.id});
   const warehouse=await setup('warehouse',{code:'K1',name:'Kho thí điểm',branchId:branch.id});
+  const neighbor=await setup('warehouse',{code:'K3',name:'Kho cùng chi nhánh',branchId:branch.id});
   const otherWarehouse=await setup('warehouse',{code:'K2',name:'Kho khác chi nhánh',branchId:otherBranch.id});
   for (const user of [sale,otherSale]) await setup('access',{role:'SALES',userId:user.id,branchId:branch.id,teamId:team.id});
   const received=await intake(db,siteDefaults,serviceInquiry());
@@ -207,6 +229,8 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   await sendReceipt({...initial,quantity:'24'}).expect(409);
   await sendReceipt({...initial,requestKey:randomUUID()}).expect(409);
   await sendReceipt({...initial,requestKey:randomUUID(),type:'RECEIPT',skuId:skuB.id,quantity:'18',reason:'Phiếu nhập kiểm thử'}).expect(201);
+  await sys.post('/api/v1/stock/receipts').set('X-CSRF-Token',sysToken)
+    .send({...initial,warehouseId:neighbor.id,quantity:'90',requestKey:randomUUID()}).expect(201);
   const putStock=(id,action,body={})=>stock.post('/api/v1/stock/orders/'+id+'/'+action).set('X-CSRF-Token',stockCsrf).send(body);
   await buyer.post('/api/v1/stock/orders/'+orderId+'/hold').set('X-CSRF-Token',csrf).send({}).expect(403);
   const candidates=[orderId,created2.body.id];
@@ -402,6 +426,9 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.equal(afterReturn.onHand.toString(),'8');
   assert.equal(afterReturn.quarantined.toString(),'1');
   assert.equal(afterReturn.onHand.minus(afterReturn.held).minus(afterReturn.quarantined).toString(),'1');
+  const neighboringStock=await db.stockBalance.findMany({where:{warehouseId:neighbor.id}});
+  assert.deepEqual(neighboringStock.map(row=>[row.skuId,row.onHand.toString(),row.held.toString(),row.quarantined.toString()]),[[skuA.id,'90','0','0']]);
+  assert.equal(await db.stockMovement.count({where:{warehouseId:neighbor.id}}),1);
   await stock.get('/quan-tri/van-hanh/hang-hoan/'+result.id).expect(200,/Đã nhận đủ lượng chờ hoàn/);
 
   const accountant=await account(db,'SALE',admin);
@@ -537,6 +564,12 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.deepEqual(lookup.body.map(item=>[item.code,item.price]),[['QS-A',100000]]);
   assert.deepEqual(lookup.body[0].prices,{BAO:'100000',KG:'8000'});
   assert.deepEqual(lookup.body[0].minimumQuantities,{BAO:2,KG:25});
+  await buyer.get(customerPath+'/sales-skus?warehouseId='+otherWarehouse.id).expect(403);
+  const {body:neighborOptions}=await buyer.get(customerPath+'/sales-skus?warehouseId='+neighbor.id).expect(200);
+  assert.deepEqual(neighborOptions.map(row=>[row.code,row.available]),[['QS-A','90']]);
+  const {body:warehouseOptions}=await buyer.get(customerPath+'/sales-skus?warehouseId='+warehouse.id+'&q=QS-B').expect(200);
+  const balanceB=await db.stockBalance.findUniqueOrThrow({where:{warehouseId_skuId:{warehouseId:warehouse.id,skuId:skuB.id}}});
+  assert.equal(warehouseOptions[0].available,balanceB.onHand.minus(balanceB.held).minus(balanceB.quarantined).toString());
   const orderPage='/quan-tri/van-hanh/don-ban';
   const picker=orderPage+'/truc-tiep';
   await buyer.get(orderPage).expect(200,/Lập đơn bán/);
@@ -554,6 +587,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
     {skuId:skuB.id,unit:'LOC',quantity:2,price:25000}
   ]};
   const postDirect=payload=>buyer.post(customerPath+'/direct-sales-order').set('X-CSRF-Token',csrf).send(payload);
+  await postDirect({...direct,warehouseId:neighbor.id}).expect(400,/QS-B chưa có tại kho xuất/);
   await postDirect({...direct,lines:[{...direct.lines[0],unit:'LOC'}]}).expect(400);
   await postDirect({...direct,lines:[{...direct.lines[0],unit:'KG',quantity:24}]}).expect(400,/tối thiểu 2 bao/);
   await postDirect({...direct,lines:[direct.lines[0],direct.lines[0]]}).expect(400);

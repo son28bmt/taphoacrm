@@ -10,8 +10,12 @@ if (composer) {
   const branchName=composer.querySelector('[data-sales-branch]');
   const branchMessage=composer.querySelector('[data-sales-branch-message]');
   const save=composer.querySelector('[data-save-order]');
+  const openPicker=composer.querySelector('[data-sku-open]');
   let picker;
-  const canSaveItems=composer.querySelector('[data-sku-picker]')?setupCart():setupQuotePreview();
+  let allowWarehouseChange=()=>true;
+  const canSaveItems=openPicker?setupCart():setupQuotePreview();
+  let previousTeam;
+  let previousWarehouse;
 
   function syncBranch() {
     const team=teamId.selectedOptions[0];
@@ -27,6 +31,8 @@ if (composer) {
     branchMessage.hidden=!missing.length;
     branchMessage.textContent=missing.length?'Chi nhánh của đội Sale đang thiếu '+missing.join(' và ')+'.':'';
     syncAddress();
+    previousTeam=teamId.value;
+    previousWarehouse=warehouseId.value;
     updateSave();
   }
 
@@ -35,6 +41,7 @@ if (composer) {
   }
 
   function updateSave() {
+    if (openPicker) openPicker.disabled=warehouseId.selectedIndex<0;
     save.disabled=warehouseId.selectedIndex<0||deliveryPointId.selectedIndex<0||!canSaveItems();
   }
 
@@ -58,6 +65,15 @@ if (composer) {
     const template=composer.querySelector('[data-line-template]');
     const units=JSON.parse(composer.dataset.units);
     const selected=new Map();
+    allowWarehouseChange=()=>{
+      if (!selected.size) return true;
+      if (!window.confirm('Đổi kho xuất sẽ bỏ các mặt hàng đã chọn. Tiếp tục?')) return false;
+      selected.clear();
+      lines.replaceChildren();
+      refreshTotals();
+      status.textContent='Chọn mặt hàng tại kho xuất mới.';
+      return true;
+    };
     function applyUnit(row,item) {
       const unit=row.querySelector('[data-unit]').value;
       const quantity=row.querySelector('[data-quantity]');
@@ -74,6 +90,7 @@ if (composer) {
       row.dataset.skuId=item.id;
       row.querySelector('[data-product-name]').textContent=item.name;
       row.querySelector('[data-product-code]').textContent=item.code;
+      row.querySelector('[data-available]').textContent='Khả dụng '+money.format(Number(item.available))+' '+units[item.baseUnit];
       row.querySelector('[data-remove-line]').setAttribute('aria-label','Bỏ '+item.name);
       for (const option of item.units) unit.add(new Option(units[option.unit],option.unit));
       unit.value=item.baseUnit;
@@ -128,11 +145,13 @@ if (composer) {
     }
 
     picker=setupSkuPicker(composer,{
+      params:()=>({warehouseId:warehouseId.value}),
       hasSku:id=>selected.has(id),
       remaining:()=>30-selected.size,
       metadata:item=>{
         const price=item.prices[item.baseUnit];
-        return item.code+' · '+(price===undefined?'Nhập giá bán':vnd(Number(price))+' / '+units[item.baseUnit]);
+        return item.code+' · Khả dụng '+money.format(Number(item.available))+' '+units[item.baseUnit]+' · '+
+          (price===undefined?'Nhập giá bán':vnd(Number(price))+' / '+units[item.baseUnit]);
       },
       onAdd:items=>{
         for (const item of items) addProduct(item);
@@ -150,7 +169,16 @@ if (composer) {
     return ()=>selected.size>0;
   }
 
-  teamId.addEventListener('change',syncBranch);
+  teamId.addEventListener('change',()=>{
+    const changesWarehouse=warehouseId.selectedOptions[0]?.dataset.branch!==teamId.selectedOptions[0]?.dataset.branch;
+    if (changesWarehouse&&!allowWarehouseChange()) teamId.value=previousTeam;
+    syncBranch();
+  });
+  warehouseId.addEventListener('change',()=>{
+    if (warehouseId.value!==previousWarehouse&&!allowWarehouseChange()) warehouseId.value=previousWarehouse;
+    previousWarehouse=warehouseId.value;
+    updateSave();
+  });
   deliveryPointId.addEventListener('change',syncAddress);
   const warehousesByBranch=new Set([...warehouseId.options].map(option=>option.dataset.branch));
   const pointsByBranch=new Set([...deliveryPointId.options].map(option=>option.dataset.branch));
@@ -158,7 +186,7 @@ if (composer) {
   if (readyTeam) teamId.value=readyTeam.value;
   document.addEventListener('keydown',event=>{
     if (event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.repeat) return;
-    if (event.key==='F2'&&picker) {
+    if (event.key==='F2'&&picker&&!openPicker.disabled) {
       event.preventDefault();
       picker.open();
     }

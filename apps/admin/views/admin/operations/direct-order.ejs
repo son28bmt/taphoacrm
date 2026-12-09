@@ -21,7 +21,7 @@
       </div>
       <template data-line-template>
         <li class="sales-line" data-line>
-          <div class="sales-product"><strong data-product-name></strong><small class="muted" data-product-code></small><small class="muted" data-minimum></small></div>
+          <div class="sales-product"><strong data-product-name></strong><small class="muted" data-product-code></small><small class="muted" data-available></small><small class="muted" data-minimum></small></div>
           <label><span>Đơn vị</span><select data-unit required></select></label>
           <label><span>Số lượng</span><input data-quantity type="number" min="1" max="1000000" step="1" value="1" required></label>
           <label><span>Đơn giá (đ)</span><input data-price type="number" min="0" max="100000000" step="1" required></label>
@@ -47,7 +47,7 @@
       <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9" disabled>Lưu đơn nháp <span class="sales-key">F9</span></button>
     </section>
   </form>
-  <script type="module" src="/public/js/direct-order.js?v=5"></script>
+  <script type="module" src="/public/js/direct-order.js?v=6"></script>
 <% } else { %>
   <div class="panel stack">
     <div class="sales-customer"><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>
