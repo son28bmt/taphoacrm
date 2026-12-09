@@ -25,18 +25,26 @@ test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiế
   const receiptPage=await keeper.get(path).expect(200);
   assert.match(receiptPage.text,/data-sku-open aria-haspopup="dialog"/);
   assert.match(receiptPage.text,/<dialog[^>]+data-sku-picker/);
+  assert.match(receiptPage.text,/name="skuId\[\]"/);
+  assert.match(receiptPage.text,/name="quantity\[\]"/);
   const results=(await keeper.get(path+'/mat-hang?warehouseId='+warehouse.id+'&q=TEST-GAO').expect(200)).body;
   assert.deepEqual(results.map(item=>[item.id,item.onHand]),[[first.id,'0']]);
   await keeper.get(path+'/mat-hang?warehouseId='+other.id).expect(403);
   const body={_csrf:token,requestKey:randomUUID(),type:'OPENING',warehouseId:warehouse.id,
     skuId:[first.id,second.id],quantity:['2.5','3'],reason:'PN-001'};
   const post=fields=>keeper.post(path).type('form').send(fields);
+  const postBrowser=({skuId,quantity,...header})=>{
+    const fields=new URLSearchParams(header);
+    for (const value of skuId) fields.append('skuId[]',value);
+    for (const value of quantity) fields.append('quantity[]',value);
+    return post(fields.toString());
+  };
   await post({...body,_csrf:'expired'}).expect(403,/Phiên biểu mẫu hết hạn/);
-  await post({...body,reason:'X'}).expect(400).expect(response=>{
+  await postBrowser({...body,reason:'X'}).expect(400).expect(response=>{
     for (const value of ['Gạo thơm','Muối biển','2.5','Số chứng từ hoặc lý do cần từ 3']) assert.ok(response.text.includes(value));
   });
   assert.equal(await db.stockBalance.count(),0);
-  const attempts=await Promise.all([post(body),post(body)]);
+  const attempts=await Promise.all([postBrowser(body),postBrowser(body)]);
   assert.deepEqual(attempts.map(response=>response.status),[303,303]);
   assert.equal(attempts[0].headers.location,attempts[1].headers.location);
   await keeper.get(attempts[0].headers.location).expect(200,/Đã ghi phiếu/);
@@ -92,6 +100,9 @@ test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiế
   const after=await db.stockBalance.findMany({where:{warehouseId:warehouse.id,skuId:{in:[first.id,second.id]}}});
   assert.deepEqual(Object.fromEntries(after.map(row=>[row.skuId,row.onHand.toString()])),{[first.id]:'8',[second.id]:'1'});
   await keeper.get('/quan-tri/van-hanh/kho/so-bien-dong').expect(200,/Xem phiếu kiểm kho/).expect(/Xem phiếu điều chỉnh/);
+  const single=await postBrowser({...body,requestKey:randomUUID(),type:'RECEIPT',skuId:[first.id],quantity:['100']}).expect(303);
+  await keeper.get(single.headers.location).expect(200,/Đã ghi phiếu/);
+  assert.equal((await db.stockBalance.findUniqueOrThrow({where:{warehouseId_skuId:{warehouseId:warehouse.id,skuId:first.id}}})).onHand.toString(),'108');
 });
 
 test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi Sale',async t=>{

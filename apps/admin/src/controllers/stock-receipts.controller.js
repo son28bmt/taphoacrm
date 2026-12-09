@@ -39,7 +39,7 @@ export function verifyReceiptForm(req,res,next) {
 export async function submitReceipt(req,res) {
   try {
     // A form opened before the upgrade still submits one unindexed SKU.
-    if (typeof req.body.skuId==='string') {
+    if (typeof req.body.skuId==='string' && !Object.hasOwn(req.body,'skuId[]') && !Object.hasOwn(req.body,'quantity[]')) {
       const movement=await receiveStock(req.app.locals.db,req.actor,req.body);
       return res.redirect(303,'/quan-tri/van-hanh/kho?warehouseId='+movement.warehouseId+'&saved=1');
     }

@@ -129,10 +129,13 @@ export async function receiveStock(db,actor,body) {
 }
 
 const receiptSkuFields={id:true,code:true,name:true,baseUnit:true};
-const asList=value=>Array.isArray(value)?value:value===undefined?[]:[value];
+function receiptList(body,name) {
+  const value=body[name+'[]']??body[name];
+  return Array.isArray(value)?value:value===undefined?[]:[value];
+}
 export function stockReceiptDraft(body={}) {
-  const skuIds=asList(body.skuId);
-  const quantities=asList(body.quantity);
+  const skuIds=receiptList(body,'skuId');
+  const quantities=receiptList(body,'quantity');
   const copied=(value,max)=>typeof value==='string'?value.slice(0,max):'';
   return {warehouseId:copied(body.warehouseId,36),type:copied(body.type,20),reason:copied(body.reason,300),
     requestKey:copied(body.requestKey,36),overLimit:Math.max(skuIds.length,quantities.length)>stockReceiptLimit,
@@ -175,8 +178,8 @@ export async function saveStockReceipt(db,actor,body) {
   const reason=stockReceiptReason(body.reason);
   if (draft.overLimit) throw new HttpError(400,'Một phiếu nhập tối đa '+stockReceiptLimit+' mặt hàng.');
   if (!draft.rows.length) throw new HttpError(400,'Chọn ít nhất một mặt hàng để nhập kho.');
-  const skuIds=asList(body.skuId);
-  const quantities=asList(body.quantity);
+  const skuIds=receiptList(body,'skuId');
+  const quantities=receiptList(body,'quantity');
   const lines=draft.rows.map((_,index)=>{
     const skuId=skuIds[index],quantity=quantities[index];
     if (!uuid.safeParse(skuId).success) throw new HttpError(400,'Chọn mặt hàng ở dòng '+(index+1)+'.');
