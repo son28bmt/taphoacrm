@@ -108,6 +108,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await fromEditor(Buffer.from('not an image')).expect(400);
   await fromEditor(Buffer.alloc(2_000_001)).expect(413);
   const {body:galleryImage}=await fromEditor(pixel).expect(201);
+  const {body:secondView}=await fromEditor(pixel).expect(201);
   const {body:logoImage}=await fromEditor(pixel).expect(201);
   assert.equal(galleryImage.name,'editor.png');
   assert.notEqual(galleryImage.id,coverId);
@@ -115,7 +116,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await guest().get('/media/'+coverId).expect(404);
   await root.get('/media/'+coverId).expect('Content-Type',/image\/png/).expect(200);
   const fields={title:'Sản phẩm kiểm thử',kind:'PRODUCT',slug:'hang-kiem-thu',sortOrder:'0',metaTitle:'SEO kiểm thử',
-    categoryId:cat.id,coverId,gallery:galleryImage.id,priceText:'123456789 đồng',code:' os 123 ',
+    categoryId:cat.id,coverId,gallery:[galleryImage.id,secondView.id,coverId],priceText:'123456789 đồng',code:' os 123 ',
     orderUnit:'THUNG',minOrderQty:'2',specs:'12 gói/thùng',deliveryArea:'Nội thành'};
   await submit('noi-dung',{...fields,status:'DRAFT',orderUnit:''}).expect(400);
   await submit('noi-dung',{...fields,status:'DRAFT'}).expect(303);
@@ -132,6 +133,10 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   assert.match(publicItem.text,/OS-123/);
   assert.match(publicItem.text,new RegExp('src="/media/'+coverId+'"'));
   assert.match(publicItem.text,new RegExp('src="/media/'+galleryImage.id+'"'));
+  assert.match(publicItem.text,new RegExp('src="/media/'+secondView.id+'"'));
+  assert.equal([...publicItem.text.matchAll(/data-product-thumb\b/g)].length,3);
+  assert.match(publicItem.text,/<img src="\/media\/[^"]+" alt="Sản phẩm kiểm thử"[^>]+data-product-image/);
+  await guest().get('/media/'+secondView.id).expect(200);
   assert.match(publicItem.text,/2 thùng/);
   assert.match(publicItem.text,/Nội thành/);
   assert.match(publicItem.text,/Yêu cầu báo giá/);
@@ -260,6 +265,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await submit('noi-dung/'+second.id+'/xoa',{}).expect(303);
   await submit('thu-vien/'+coverId+'/xoa',{}).expect(303);
   await submit('thu-vien/'+galleryImage.id+'/xoa',{}).expect(303);
+  await submit('thu-vien/'+secondView.id+'/xoa',{}).expect(303);
   await submit('thu-vien/'+logoImage.id+'/xoa',{}).expect(303);
   await submit('danh-muc/'+cat.id+'/xoa',{}).expect(303);
   assert.equal(await db.content.count(),0);

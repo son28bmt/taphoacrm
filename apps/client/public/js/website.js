@@ -28,6 +28,40 @@ for (const control of controls) {
 }
 
 const tracking=document.querySelector('[data-tracking]');
+for (const photos of document.querySelectorAll('[data-product-photos]')) {
+  const full=photos.querySelector('[data-product-full]');
+  const image=photos.querySelector('[data-product-image]');
+  const placeholder=photos.querySelector('[data-product-placeholder]');
+  const status=photos.querySelector('[data-product-photo-status]');
+  const thumbs=photos.querySelectorAll('[data-product-thumb]');
+  let current=thumbs[0];
+
+  function showImageState() {
+    const failed=image.complete&&!image.naturalWidth;
+    full.hidden=failed;
+    placeholder.hidden=!failed;
+    if (status&&current) status.textContent=current.getAttribute('aria-label')+(failed?' · Không tải được ảnh':'');
+  }
+
+  image.addEventListener('load',showImageState);
+  image.addEventListener('error',showImageState);
+  if (image.complete) showImageState();
+
+  for (const thumb of thumbs) {
+    thumb.addEventListener('click',event=>{
+      if (event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
+      event.preventDefault();
+      if (thumb===current) return;
+      current.removeAttribute('aria-current');
+      current=thumb;
+      thumb.setAttribute('aria-current','true');
+      full.href=thumb.href;
+      image.src=thumb.href;
+      showImageState();
+    });
+  }
+}
+
 for (const image of document.querySelectorAll('[data-site-image]')) {
   const frame=image.closest('[data-media-frame]');
   const fallback=frame.querySelector('[data-image-fallback]');

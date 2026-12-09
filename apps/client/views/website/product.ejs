@@ -12,10 +12,7 @@
         <h1 id="product-title"><%= record.title %></h1>
         <% if (record.code) { %><p class="product-sku">SKU <%= record.code %></p><% } %>
       </header>
-      <div class="product-detail-photo" data-media-frame>
-        <% if (record.imageSrc) { %><img src="<%= record.imageSrc %>" alt="<%= record.title %>" referrerpolicy="no-referrer" data-site-image><% } %>
-        <span class="media-placeholder" data-image-fallback <%= record.imageSrc?'hidden':'' %>>Chưa có ảnh</span>
-      </div>
+      <%- include('../partials/product-photos') %>
       <div class="product-info stack">
         <div class="product-purchase">
           <% if (price) { %><p class="product-detail-price"><%= price %></p><% } %>
@@ -45,12 +42,6 @@
       </section>
     <% } else if (record.link) { %>
       <p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p>
-    <% } %>
-    <% if (record.gallery.length) { %>
-      <section class="panel stack product-gallery">
-        <h2>Ảnh sản phẩm</h2>
-        <%- include('../partials/content-gallery') %>
-      </section>
     <% } %>
   </article>
 </main>

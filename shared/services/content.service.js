@@ -89,7 +89,8 @@ export async function quoteCatalog(db,query={}) {
 }
 export async function publicDetail(db,kind,slug) {
   const record=await db.content.findFirst({where:{AND:[publicContentWhere,{kind,slug}]},
-    include:{category:{select:{name:true,slug:true}},gallery:{select:{id:true,name:true}},inventorySku:imageFields.inventorySku}});
+    include:{category:{select:{name:true,slug:true}},gallery:{select:{id:true,name:true},orderBy:[{createdAt:'asc'},{id:'asc'}]},
+      inventorySku:imageFields.inventorySku}});
   if (!record) throw missing();
   return withPublicImage(record);
 }

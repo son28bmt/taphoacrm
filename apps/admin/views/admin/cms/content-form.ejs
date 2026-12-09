@@ -69,7 +69,8 @@
       <div class="section-head"><h2>Hình ảnh</h2><a class="inline-link" href="/quan-tri/thu-vien">Thư viện ảnh</a></div>
       <% const coverLabel=isSlide?'Ảnh nền banner':item.kind==='PARTNER'?'Logo đối tác':item.kind==='SUPPORT'?'Ảnh nhân sự':'Ảnh đại diện'; %>
       <%- include('image-field',{field:'coverId',label:coverLabel,selected:[item.coverId],multiple:false,emptyLabel:'Không chọn ảnh'}) %>
-      <% if (section.body||item.gallery?.length) { %><details><summary>Ảnh bổ sung</summary>
+      <% if (product||section.body||item.gallery?.length) { %><details <%= product?'open':'' %>><summary><%= product?'Ảnh chi tiết sản phẩm':'Ảnh bổ sung' %></summary>
+        <% if (product) { %><p class="muted">Ảnh hiện dưới ảnh đại diện trên website. Có thể tải nhiều ảnh cùng lúc hoặc chọn trong thư viện.</p><% } %>
         <%- include('image-field',{field:'gallery',label:'Chọn tối đa 12 ảnh',selected:(item.gallery??[]).map(photo=>photo.id),multiple:true}) %>
       </details><% } %>
     </section>

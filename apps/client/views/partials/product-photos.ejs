@@ -1,0 +1,25 @@
+<% const sources=[...new Set([record.imageSrc,...record.gallery.map(photo=>'/media/'+photo.id)].filter(Boolean))];
+   const first=sources[0]; %>
+<div class="product-photos" <% if (first) { %>data-product-photos<% } %>>
+  <div class="product-detail-photo">
+    <% if (first) { %>
+      <a href="<%= first %>" class="product-photo-full" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+         aria-label="Mở ảnh sản phẩm ở kích thước gốc" data-product-full>
+        <img src="<%= first %>" alt="<%= record.title %>" referrerpolicy="no-referrer" data-product-image>
+      </a>
+    <% } %>
+    <p class="media-placeholder" data-product-placeholder <%= first?'hidden':'' %>><%= first?'Không tải được ảnh':'Chưa có ảnh' %></p>
+  </div>
+  <% if (sources.length>1) { %>
+    <ul class="product-thumbnails" aria-label="Ảnh sản phẩm">
+      <% for (const [index,src] of sources.entries()) { %>
+        <li><a href="<%= src %>" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-product-thumb
+               aria-label="Xem ảnh <%= index+1 %> / <%= sources.length %>" <%= index===0?'aria-current=true':'' %>>
+          <img src="<%= src %>" alt="" loading="lazy" referrerpolicy="no-referrer">
+          <span><%= index+1 %></span>
+        </a></li>
+      <% } %>
+    </ul>
+    <p class="product-photo-status" data-product-photo-status role="status"></p>
+  <% } %>
+</div>
