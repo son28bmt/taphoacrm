@@ -1,35 +1,57 @@
 <%- include('../partials/website-header') %>
 <% const price=site.showPrices&&record.priceText?displayPrice(record.priceText):null;
-   const unit=orderUnits[record.orderUnit]; %>
+   const unit=orderUnits[record.orderUnit];
+   const description=record.body?.trim();
+   const summary=record.summary?.trim(); %>
 <main id="main" class="wrap section stack product-detail">
   <nav class="crumb" aria-label="Vị trí"><a href="/">Trang chủ</a> <span aria-hidden="true">/</span> <a href="/san-pham">Sản phẩm</a></nav>
-  <article class="stack">
-    <div class="product-overview">
+  <article class="stack product-content" aria-labelledby="product-title">
+    <div class="panel product-overview">
+      <header class="product-heading">
+        <% if (record.category) { %><a class="product-category" href="/san-pham?group=<%= record.category.slug %>"><%= record.category.name %></a><% } %>
+        <h1 id="product-title"><%= record.title %></h1>
+        <% if (record.code) { %><p class="product-sku">SKU <%= record.code %></p><% } %>
+      </header>
       <div class="product-detail-photo" data-media-frame>
         <% if (record.imageSrc) { %><img src="<%= record.imageSrc %>" alt="<%= record.title %>" referrerpolicy="no-referrer" data-site-image><% } %>
         <span class="media-placeholder" data-image-fallback <%= record.imageSrc?'hidden':'' %>>Chưa có ảnh</span>
       </div>
       <div class="product-info stack">
-        <% if (record.category) { %><a class="inline-link" href="/san-pham?group=<%= record.category.slug %>"><%= record.category.name %></a><% } %>
-        <h1><%= record.title %></h1>
-        <% if (record.code) { %><p class="muted">SKU <%= record.code %></p><% } %>
-        <% if (record.summary && record.summary.trim()!==record.body?.trim()) { %><p class="lead"><%= record.summary %></p><% } %>
-        <% if (unit||record.specs||record.deliveryArea) { %><dl class="facts product-facts">
-          <% if (unit) { %><dt>Đơn vị bán</dt><dd><%= unit %></dd><% } %>
-          <% if (unit&&record.minOrderQty) { %><dt>Đặt tối thiểu</dt><dd><%= record.minOrderQty %> <%= unit %></dd><% } %>
-          <% if (record.specs) { %><dt>Quy cách</dt><dd class="prose"><%= record.specs %></dd><% } %>
-          <% if (record.deliveryArea) { %><dt>Khu vực giao</dt><dd class="prose"><%= record.deliveryArea %></dd><% } %>
-        </dl><% } %>
-        <% if (price) { %><p class="product-detail-price"><%= price %></p><% } %>
-        <div class="actions">
-          <a class="button" href="/lien-he?type=QUOTE&amp;item=<%= record.id %>">Yêu cầu báo giá</a>
-          <% if (site.zalo) { %><a class="button secondary" href="<%= site.zalo %>" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a><% } %>
+        <div class="product-purchase">
+          <% if (price) { %><p class="product-detail-price"><%= price %></p><% } %>
+          <div class="actions product-actions">
+            <a class="button" href="/lien-he?type=QUOTE&amp;item=<%= record.id %>">Yêu cầu báo giá</a>
+            <% if (site.zalo) { %><a class="button secondary" href="<%= site.zalo %>" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a><% } %>
+          </div>
         </div>
+        <% if (summary&&summary!==description) { %><p class="lead product-summary"><%= summary %></p><% } %>
+        <% if (unit||record.specs||record.deliveryArea) { %>
+          <dl class="product-facts">
+            <% if (unit) { %><div><dt>Đơn vị bán</dt><dd><%= unit %></dd></div><% } %>
+            <% if (unit&&record.minOrderQty) { %><div><dt>Đặt tối thiểu</dt><dd><%= record.minOrderQty %> <%= unit %></dd></div><% } %>
+            <% if (record.specs) { %><div class="product-fact-wide"><dt>Quy cách</dt><dd class="prose"><%= record.specs %></dd></div><% } %>
+            <% if (record.deliveryArea) { %><div class="product-fact-wide"><dt>Khu vực giao</dt><dd class="prose"><%= record.deliveryArea %></dd></div><% } %>
+          </dl>
+        <% } %>
       </div>
     </div>
-    <% if (record.body) { %><section class="panel stack article-reading"><h2>Mô tả sản phẩm</h2><p class="prose"><%= record.body %></p></section><% } %>
-    <%- include('../partials/content-gallery') %>
-    <% if (record.link) { %><p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p><% } %>
+    <% if (description) { %>
+      <section class="panel stack product-description" aria-labelledby="product-description">
+        <h2 id="product-description">Mô tả sản phẩm</h2>
+        <div class="stack product-copy">
+          <% for (const paragraph of description.split(/\r?\n(?:[^\S\r\n]*\r?\n)+/)) { %><p class="prose"><%= paragraph %></p><% } %>
+        </div>
+        <% if (record.link) { %><p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p><% } %>
+      </section>
+    <% } else if (record.link) { %>
+      <p><a class="inline-link" href="<%= record.link %>" rel="noopener noreferrer" target="_blank">Xem liên kết</a></p>
+    <% } %>
+    <% if (record.gallery.length) { %>
+      <section class="panel stack product-gallery">
+        <h2>Ảnh sản phẩm</h2>
+        <%- include('../partials/content-gallery') %>
+      </section>
+    <% } %>
   </article>
 </main>
 <%- include('../partials/website-footer') %>
