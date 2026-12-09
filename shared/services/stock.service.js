@@ -53,19 +53,17 @@ const stockQueueFilters={
   pick:Prisma.sql`work.needsPick`,
   picked:Prisma.sql`work.needsTrip`,
   issue:Prisma.sql`work.needsIssue`,
+  action:Prisma.sql`work.needsHold OR work.needsPick OR work.needsIssue`,
   all:Prisma.sql`1=1`
 };
 
-export async function stockOrderQueue(db,actor,query) {
-  const {warehouseId,q,stage}=parse(z.object({warehouseId:uuid.optional(),q:text(80).default(''),
-    stage:z.enum(Object.keys(stockQueueStages)).default('prepare')}),query);
-  const warehouses=await stockWarehouses(db,actor);
-  const warehouse=warehouseId?warehouses.find(item=>item.id===warehouseId):warehouses[0];
-  if (!warehouse&&warehouseId) throw missing();
-  const page=pagination(query);
+export async function stockWork(db,scopes,stage,{q='',page}={}) {
+  if (!scopes.length) return page?[]:0;
+  const scope=Prisma.join(scopes.map(({warehouseId,branchId})=>
+    Prisma.sql`(o.warehouseId=${warehouseId} AND o.branchId=${branchId})`),' OR ');
   const search=q.replace(/^ĐB-/i,'')||q;
-  const rows=warehouse?await db.$queryRaw(Prisma.sql`
-    SELECT work.* FROM (
+  const rows=await db.$queryRaw(Prisma.sql`
+    SELECT ${page?Prisma.sql`work.*`:Prisma.sql`COUNT(*) AS total`} FROM (
       SELECT o.id, o.deliveryOn, o.deliveryShift, o.holdExpiresAt, c.name AS customerName,
         EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id
           AND l.issuedQuantity+l.heldQuantity<l.baseQuantity+l.retryQuantity) AS needsHold,
@@ -75,13 +73,23 @@ export async function stockOrderQueue(db,actor,query) {
           JOIN DeliveryStopLine sl ON sl.stopId=s.id
           WHERE s.orderId=o.id AND t.status='READY' AND sl.issued<sl.quantity) AS needsIssue
       FROM SalesOrder o JOIN Customer c ON c.id=o.customerId
-      WHERE o.warehouseId=${warehouse.id} AND o.branchId=${warehouse.branchId} AND o.status='APPROVED'
+      WHERE (${scope}) AND o.status='APPROVED'
         AND EXISTS(SELECT 1 FROM SalesOrderLine l WHERE l.orderId=o.id AND l.issuedQuantity<l.baseQuantity+l.retryQuantity)
         ${q?Prisma.sql`AND (LOCATE(${search},o.id)>0 OR LOCATE(${q},c.name)>0 OR LOCATE(${q},c.phone)>0)`:Prisma.empty}
     ) AS work
     WHERE ${stockQueueFilters[stage]}
-    ORDER BY work.deliveryOn ASC,work.deliveryShift ASC,work.id ASC
-    LIMIT ${page.take} OFFSET ${page.skip}`):[];
+    ${page?Prisma.sql`ORDER BY work.deliveryOn ASC,work.deliveryShift ASC,work.id ASC LIMIT ${page.take} OFFSET ${page.skip}`:Prisma.empty}`);
+  return page?rows:Number(rows[0].total);
+}
+
+export async function stockOrderQueue(db,actor,query) {
+  const {warehouseId,q,stage}=parse(z.object({warehouseId:uuid.optional(),q:text(80).default(''),
+    stage:z.enum(Object.keys(stockQueueStages)).default('prepare')}),query);
+  const warehouses=await stockWarehouses(db,actor);
+  const warehouse=warehouseId?warehouses.find(item=>item.id===warehouseId):warehouses[0];
+  if (!warehouse&&warehouseId) throw missing();
+  const page=pagination(query);
+  const rows=warehouse?await stockWork(db,[{warehouseId:warehouse.id,branchId:warehouse.branchId}],stage,{q,page}):[];
   return {warehouse,warehouses,stage,q,rows:rows.slice(0,pageSize),page:page.page,hasNext:rows.length>pageSize};
 }
 

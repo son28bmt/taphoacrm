@@ -1,0 +1,46 @@
+<%- include('../partials/admin-header') %>
+<form class="panel filter" method="get" action="<%= path %>">
+  <label>Nhóm công việc <select name="group">
+    <option value="">Tất cả công việc</option>
+    <% for (const [key,label] of Object.entries(workGroups)) { if (!Object.hasOwn(data.counts,key)) continue; %>
+      <option value="<%= key %>" <%= data.group===key?'selected':'' %>><%= label %> (<%= data.counts[key] %>)</option>
+    <% } %>
+  </select></label>
+  <button type="submit">Lọc</button>
+</form>
+<% if (data.sections.every(section=>!section.rows.length)) { %>
+  <p class="panel muted">Không có việc đang chờ trong danh sách này.</p>
+<% } %>
+<% for (const section of data.sections) { if (!section.rows.length) continue; %>
+  <section class="panel stack">
+    <div class="section-head">
+      <h2><%= section.title %> <span class="muted">(<%= data.counts[section.key] %>)</span></h2>
+      <% if (!data.group&&data.counts[section.key]>section.rows.length) { %>
+        <a class="inline-link" href="<%= path %>?group=<%= section.key %>">Xem tất cả</a>
+      <% } %>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Hồ sơ</th><th>Việc đang chờ</th><th>Ngày hẹn / giao</th><th>Thao tác</th></tr></thead>
+      <tbody><% for (const row of section.rows) { %><tr>
+        <td><strong><%= row.title %></strong><% if (row.detail) { %><br><small class="muted"><%= row.detail %></small><% } %></td>
+        <td><%= row.label %></td>
+        <td><%= row.day?row.day.toISOString().slice(0,10).split('-').reverse().join('/'):'—' %></td>
+        <td><a class="button secondary" href="<%= row.href %>">Mở xử lý</a></td>
+      </tr><% } %></tbody>
+    </table></div>
+    <% if (data.group) { %><%- include('/partials/pagination') %><% } %>
+  </section>
+<% } %>
+<% if (data.handoffs.length) { %>
+  <section class="panel stack">
+    <h2>Bàn giao gần đây</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Đơn của khách</th><th>Cập nhật</th><th>Người xử lý</th><th>Thời gian</th></tr></thead>
+      <tbody><% for (const event of data.handoffs) { %><tr>
+        <td><a class="inline-link" href="<%= event.href %>"><%= event.customerName %></a></td>
+        <td><%= event.label %></td><td><%= event.actorName||'Hệ thống' %></td><td><%= formatDate(event.createdAt) %></td>
+      </tr><% } %></tbody>
+    </table></div>
+  </section>
+<% } %>
+</main></div></div></body></html>

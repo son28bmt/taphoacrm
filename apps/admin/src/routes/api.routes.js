@@ -20,11 +20,13 @@ import { limitByIp } from '../../../../shared/middleware/rate-limit.js';
 import { uploadFromEditor } from '../controllers/media.controller.js';
 import { getReturn,listReturns,receiveReturn } from '../../../../shared/services/returns.service.js';
 import { getSettlement,listSettlements,resolveSettlement,settleTrip } from '../../../../shared/services/settlement.service.js';
+import { workCounts } from '../../../../shared/services/work-queue.service.js';
 
 export const apiRoutes=Router();
 apiRoutes.use(authenticate);
 apiRoutes.post('/media',adminOnly,verifyCsrf,limitByIp('upload',25,600),uploadImage,uploadFromEditor);
 apiRoutes.get('/session',(req,res)=>res.json({csrf:res.locals.csrf(),user:{id:req.actor.id,name:req.actor.name,role:req.actor.roleCode}}));
+apiRoutes.get('/work-counts',async(req,res)=>res.json(await workCounts(req.app.locals.db,req.actor)));
 apiRoutes.get('/requests',async (req,res)=>res.json(await listRequests(req.app.locals.db,req.actor,readFilters(req.query),req.query)));
 apiRoutes.get('/requests/export.xlsx',adminOnly,excel);
 apiRoutes.get('/requests/:id',async (req,res)=>res.json(await getRequest(req.app.locals.db,req.actor,req.params.id)));

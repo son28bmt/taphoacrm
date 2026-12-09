@@ -434,6 +434,10 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const trip=(await createTrip(tripBody).expect(201)).body;
   await createTrip({...tripBody,driverId:replacement.id}).expect(409);
   const path='/api/v1/delivery-trips/'+trip.id;
+  const workCounts=async browser=>(await browser.get('/api/v1/work-counts').expect(200)).body;
+  assert.equal((await workCounts(dispatch)).trips,1);
+  assert.equal((await workCounts(firstDriver)).trips,0);
+  await firstDriver.get('/quan-tri/viec-can-xu-ly?group=trips').expect(200,/Không có việc đang chờ/);
   const printRoot='/quan-tri/van-hanh/chuyen/'+trip.id+'/in/';
   const readTrip=async()=> (await dispatch.get(path).expect(200)).body.trip;
   const actTrip=async(action,body={})=>dispatch.post(path+'/'+action).set('X-CSRF-Token',dispatchToken)
@@ -444,10 +448,13 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   await dispatch.get(printRoot+'bang-ke').expect(200,/Chuyến nháp/);
   const pending=(await readStock()).body;
   const pendingB=pending.lines.find(line=>line.skuCode==='QS-B');
+  assert.ok((await workCounts(stock)).stock>0);
   const queue='/quan-tri/van-hanh/kho/can-soan';
   const stockLink='/quan-tri/van-hanh/kho/don/'+remaining;
   await stock.get(queue).query({stage:'pick',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   await putStock(remaining,'pick',{revision:pending.revision,['qty_'+pendingB.id]:'18'}).expect(204);
+  assert.equal((await workCounts(dispatch)).dispatch,1);
+  await dispatch.get('/quan-tri/viec-can-xu-ly?group=dispatch').expect(200,/Có hàng đã soạn/);
   await stock.get(queue).query({stage:'pick',q:remaining}).expect(200,/Không có đơn phù hợp/);
   await stock.get(queue).query({stage:'picked',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   const tripRoot='/quan-tri/van-hanh/chuyen';
@@ -481,6 +488,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.equal((await actTrip('move',{stopId:secondStop.id,position:1})).status,204);
   assert.equal((await readTrip()).stops[0].id,secondStop.id);
   assert.equal((await actTrip('ready')).status,204);
+  assert.equal((await workCounts(dispatch)).trips,0);
   await stock.get(queue).query({stage:'issue',q:remaining}).expect(200).expect(({text})=>assert.ok(text.includes(stockLink)));
   await sys.get(trackingPage).expect(200,/Xuất theo chuyến/).expect(/Chờ bàn giao chuyến/);
   await sys.get(tripRoot+'/'+trip.id).expect(200,/Xuất kho cho điểm này/);
@@ -516,9 +524,18 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.equal((await actTrip('trim',{stopId:firstStop.id,reason:'Một chai chưa bàn giao'})).status,204);
   const trimmed=(await readTrip()).stops.find(stop=>stop.id===firstStop.id);
   assert.equal(trimmed.lines[0].quantity,'12');
+  assert.equal((await workCounts(dispatch)).trips,1);
   assert.equal((await readStock()).body.lines.find(line=>line.id===pendingB.id).allocatedQuantity,'0');
   assert.equal((await actTrip('handoff')).status,204);
   assert.equal((await readTrip()).status,'HANDED_OFF');
+  assert.equal((await workCounts(dispatch)).trips,0);
+  assert.equal((await workCounts(nextDriver)).trips,1);
+  assert.equal((await workCounts(firstDriver)).trips,0);
+  const driverWork=await nextDriver.get('/quan-tri/viec-can-xu-ly?group=trips').expect(200,/Cần xác nhận giao/);
+  assert.match(driverWork.text,/data-work-count="trips"/);
+  assert.match(driverWork.text,/Việc chờ/);
+  await buyer.get('/quan-tri/viec-can-xu-ly').expect(200,/Bàn giao gần đây/).expect(/Kho đã ghi phiếu xuất/);
+  await stranger.get('/quan-tri/viec-can-xu-ly').expect(200).expect(({text})=>assert.doesNotMatch(text,/Kho đã ghi phiếu xuất/));
   await sys.get(trackingPage).expect(200,/Đang giao/).expect(/Chờ kết quả giao cả chuyến/).expect(/Mở đối soát/);
   await sys.get(tripRoot+'/'+trip.id).expect(200,/Đối soát chuyến/);
   await nextDriver.get('/quan-tri/van-hanh/chuyen/'+trip.id).expect(200,/Đã bàn giao/);
@@ -558,6 +575,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const complete=await sys.post(path+'/stops/'+secondStop.id+'/confirmation').set('X-CSRF-Token',sysToken)
     .send({requestKey:randomUUID(),declaredCod:'100000',['qty_'+nextA.id]:'10'}).expect(201);
   assert.equal(complete.body.outcome,'DELIVERED');
+  assert.equal((await workCounts(nextDriver)).trips,0);
   const partialOrder=await db.salesOrder.findUniqueOrThrow({where:{id:winner}});
   const reschedule=path+'/stops/'+secondStop.id+'/reschedule';
   const appointment={revision:partialOrder.revision,day:nextDay,shift:'PM',reason:'Khách nhận phần còn lại ca chiều'};
@@ -614,11 +632,13 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.match(filteredReport.text,/50% \(1\/2 điểm đã xác nhận\)/);
   await accounting.get('/quan-tri/van-hanh/bao-cao?warehouseId='+otherWarehouse.id).expect(403);
   const settlementPath='/api/v1/trip-settlements/'+trip.id;
+  assert.equal((await workCounts(accounting)).settlements,1);
   await accounting.get(trackingPage).expect(200,/Chờ kế toán đối soát/).expect(/40\.000 đ/).expect(/Mở đối soát/);
   await nextDriver.get(settlementPath).expect(403);
   const settle=note=>accounting.post(settlementPath).set('X-CSRF-Token',accountingToken).send({received:'139000',note});
   await settle('').expect(400);
   const reconciled=await settle('Thiếu so với bảng kê thu hộ').expect(201);
+  await accounting.get('/quan-tri/viec-can-xu-ly?group=settlements').expect(200,/Cần xử lý chênh lệch/);
   await sys.get(trackingPage).expect(200,/Có chênh lệch/);
   assert.deepEqual([reconciled.body.expected,reconciled.body.declared,reconciled.body.received,reconciled.body.status],
     ['141667','140000','139000','DISPUTED']);
@@ -627,6 +647,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const resolution=await accounting.post(settlementPath+'/resolve').set('X-CSRF-Token',accountingToken)
     .send({resolution:'Đã đối chiếu biên bản chênh lệch.'}).expect(200);
   assert.equal(resolution.body.status,'RESOLVED');
+  assert.equal((await workCounts(accounting)).settlements,0);
   await sys.get(trackingPage).expect(200,/Đã xử lý chênh lệch/);
   assert.equal(resolution.body.received,'139000');
   await accounting.get('/quan-tri/van-hanh/doi-soat/'+trip.id).expect(200,/139\.000/);

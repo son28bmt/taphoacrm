@@ -46,6 +46,9 @@ test('NPP xác nhận tiền trả trước theo phiên bản đơn và tách qu
   await adminSession.browser.post('/quan-tri/van-hanh/thiet-lap/prepaid-policy').type('form')
     .send({_csrf:adminSession.csrf,id:branch.id,allowPrepaid:'1'}).expect(303);
   await post(salesSession,first,'submit',0).expect(204);
+  const countFor=async ({browser})=>(await browser.get('/api/v1/work-counts').expect(200)).body.orders;
+  assert.equal(await countFor(salesSession),0);
+  assert.equal(await countFor(financeSession),1);
   const html='/quan-tri/van-hanh/don-ban/'+first.id;
   await financeSession.browser.get(html).expect(200).expect(/Xác nhận đủ tiền/).expect(/100\.000\.000 đ/);
   assert.equal((await db.salesOrderSubmission.findFirstOrThrow({where:{orderId:first.id}})).snapshot.prepaidDeclared,'50000001');
@@ -57,6 +60,8 @@ test('NPP xác nhận tiền trả trước theo phiên bản đơn và tách qu
   await post(financeSession,first,'prepayment',1,{...receipt,amount:'150000000'}).expect(400);
   await post(financeSession,first,'prepayment',1,{...receipt,amount:'50000001'}).expect(400);
   await post(financeSession,first,'prepayment',1,receipt).expect(204);
+  assert.equal(await countFor(financeSession),0);
+  assert.equal(await countFor(managerSession),1);
   await post(financeSession,first,'prepayment',1,receipt).expect(204);
   await post(financeSession,first,'approve',2).expect(403);
   await post(managerSession,first,'return',2,{reason:'Sửa đơn thử'}).expect(409);

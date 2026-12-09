@@ -6,14 +6,15 @@
   <a class="wordmark" href="/quan-tri"><span class="mark" aria-hidden="true">QS</span> Quang Sơn CRM</a>
   <nav class="admin-menu" aria-label="Điều hướng quản trị">
     <a href="/quan-tri">Tổng quan</a>
+    <a href="/quan-tri/viec-can-xu-ly" class="nav-work-home">Việc cần xử lý <span class="work-count" data-work-count="total" hidden></span></a>
     <details class="nav-group" open>
       <summary>Bán hàng</summary>
       <div class="nav-children">
-        <a href="/quan-tri/yeu-cau">Yêu cầu khách hàng</a>
+        <%- include('work-menu-link',{href:'/quan-tri/yeu-cau',label:'Yêu cầu khách hàng',group:'requests'}) %>
         <a href="/quan-tri/khach-hang">Khách hàng</a>
-        <% if (canUse('SALES','MANAGER','ACCOUNTANT')) { %><a href="/quan-tri/van-hanh/don-ban">Đơn bán</a><% } %>
+        <% if (canUse('SALES','MANAGER','ACCOUNTANT')) { %><%- include('work-menu-link',{href:'/quan-tri/van-hanh/don-ban',label:'Đơn bán',group:'orders'}) %><% } %>
         <% if (canUse('SALES')) { %><a href="/quan-tri/van-hanh/don-ban/truc-tiep">Lập đơn bán</a><% } %>
-        <% if (canUse('PRICE_APPROVER')) { %><a href="/quan-tri/van-hanh/don-ban?priceReview=waiting">Duyệt giá ngoại lệ</a><% } %>
+        <% if (canUse('PRICE_APPROVER')) { %><%- include('work-menu-link',{href:'/quan-tri/van-hanh/don-ban?priceReview=waiting',label:'Duyệt giá ngoại lệ',group:'prices'}) %><% } %>
       </div>
     </details>
     <% if (isAdmin) { %>
@@ -32,16 +33,17 @@
         <summary>Kho và giao nhận</summary>
         <div class="nav-children">
           <% if (canUse('WAREHOUSE')) { %>
-            <a href="/quan-tri/van-hanh/kho/can-soan">Đơn cần soạn</a>
+            <%- include('work-menu-link',{href:'/quan-tri/van-hanh/kho/can-soan',label:'Đơn cần soạn',group:'stock'}) %>
             <a href="/quan-tri/van-hanh/kho">Tồn kho</a>
             <a href="/quan-tri/van-hanh/kho/nhap">Nhập kho</a>
-            <a href="/quan-tri/van-hanh/kho/chuyen-kho">Chuyển kho</a>
+            <%- include('work-menu-link',{href:'/quan-tri/van-hanh/kho/chuyen-kho',label:'Chuyển kho',group:'transfers'}) %>
             <a href="/quan-tri/van-hanh/kho/kiem-kho">Kiểm kho</a>
             <a href="/quan-tri/van-hanh/kho/dieu-chinh">Điều chỉnh tồn</a>
             <a href="/quan-tri/van-hanh/kho/so-bien-dong">Sổ biến động kho</a>
-            <a href="/quan-tri/van-hanh/hang-hoan">Hàng hoàn</a>
+            <%- include('work-menu-link',{href:'/quan-tri/van-hanh/hang-hoan',label:'Hàng hoàn',group:'returns'}) %>
           <% } %>
-          <% if (canUse('DISPATCHER','DRIVER')) { %><a href="/quan-tri/van-hanh/chuyen">Chuyến giao</a><% } %>
+          <% if (canUse('DISPATCHER')) { %><%- include('work-menu-link',{href:'/quan-tri/viec-can-xu-ly?group=dispatch',label:'Đơn chờ xếp chuyến',group:'dispatch'}) %><% } %>
+          <% if (canUse('DISPATCHER','DRIVER')) { %><%- include('work-menu-link',{href:'/quan-tri/van-hanh/chuyen',label:'Chuyến giao',group:'trips'}) %><% } %>
         </div>
       </details>
     <% } %>
@@ -50,7 +52,7 @@
         <summary>Kế toán và báo cáo</summary>
         <div class="nav-children">
           <% if (finance) { %>
-            <a href="/quan-tri/van-hanh/doi-soat">Đối soát thu hộ</a>
+            <%- include('work-menu-link',{href:'/quan-tri/van-hanh/doi-soat',label:'Đối soát thu hộ',group:'settlements'}) %>
             <a href="/quan-tri/van-hanh/tai-chinh/doanh-thu">Doanh thu</a>
             <a href="/quan-tri/van-hanh/tai-chinh/loi-nhuan">Lợi nhuận gộp</a>
             <a href="/quan-tri/van-hanh/tai-chinh/lai-lo">Lãi/lỗ vận hành</a>

@@ -22,6 +22,16 @@
 .nav-group[open] > summary::after { transform: rotate(45deg); }
 .nav-group[open] > summary { background: #1c483a; }
 .nav-children { display: grid; margin: .2rem 0 .25rem .55rem; padding-left: .35rem; border-left: 1px solid #ffffff24; }
+.nav-work-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .25rem; }
+.admin-menu .nav-work-count,.work-count {
+  justify-content: center; align-items: center; border-radius: 1rem; background: var(--gold);
+  color: #302606; min-width: 1.5rem; min-height: 1.375rem; padding: .15rem .375rem;
+  font-size: .75rem; font-weight: 750; font-variant-numeric: tabular-nums;
+}
+.work-count { display: inline-flex; }
+.admin-menu .nav-work-count { min-height: 1.75rem; }
+.admin-menu .nav-work-count:hover,.admin-menu .nav-work-count[aria-current] { background: #ffe39a; }
+.nav-work-home .work-count { margin-inline-start: auto; }
 .nav-subgroup summary { font-weight: 500; }
 .admin-menu a:hover,.admin-menu a[aria-current],.nav-group summary:hover { background: #2b5a49; }
 .admin-workspace { min-width: 0; }
