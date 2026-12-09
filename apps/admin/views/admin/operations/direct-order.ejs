@@ -1,10 +1,10 @@
 ﻿<%- include('../../partials/admin-header',{customPageHead:true}) %>
-<% const {customer,warehouses,teams,points}=data; %>
+<% const {customer,warehouses,teams}=data; %>
 <div class="section-head admin-page-head">
   <h1>Lập đơn bán</h1>
   <div class="actions"><a class="inline-link" href="/quan-tri/van-hanh/don-ban">Danh sách đơn bán</a></div>
 </div>
-<% if (warehouses.length && teams.length && points.length) { %>
+<% if (warehouses.length && teams.length) { %>
   <form class="sales-composer" method="post" data-sales-composer data-direct-order data-units="<%= JSON.stringify(orderUnits) %>"
     data-lookup="/api/v1/customers/<%= customer.id %>/sales-skus">
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
@@ -47,14 +47,14 @@
       <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9" disabled>Lưu đơn nháp <span class="sales-key">F9</span></button>
     </section>
   </form>
-  <script type="module" src="/public/js/direct-order.js?v=6"></script>
+  <script type="module" src="/public/js/direct-order.js?v=7"></script>
 <% } else { %>
   <div class="panel stack">
     <div class="sales-customer"><a class="inline-link" href="/quan-tri/khach-hang/<%= customer.id %>"><%= customer.name %></a>
       <a class="button secondary" href="/quan-tri/van-hanh/don-ban/truc-tiep">Đổi khách</a></div>
-    <p class="notice">Cần bổ sung <%= [!teams.length&&'đội Sale',!warehouses.length&&'kho xuất',!points.length&&'điểm giao của khách'].filter(Boolean).join(', ') %> trước khi lập đơn.</p>
+    <p class="notice">Cần bổ sung <%= [!teams.length&&'đội Sale',!warehouses.length&&'kho xuất'].filter(Boolean).join(', ') %> trước khi lập đơn.</p>
     <% if (actor.roleCode==='ADMIN') { %>
-      <div><a class="button secondary" href="/quan-tri/van-hanh/thiet-lap?customerId=<%= customer.id %><%= !points.length&&teams.length&&warehouses.length?'#diem-giao':'' %>"><%= !points.length&&teams.length&&warehouses.length?'Thiết lập điểm giao':'Mở Thiết lập vận hành' %></a></div>
+      <div><a class="button secondary" href="/quan-tri/van-hanh/thiet-lap">Mở Thiết lập vận hành</a></div>
     <% } %>
   </div>
 <% } %>

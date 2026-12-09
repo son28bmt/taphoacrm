@@ -11,7 +11,7 @@ export async function requests(req,res) {
   const {db}=req.app.locals;
   const filter=readFilters(req.query);
   const admin=req.actor.roleCode==='ADMIN';
-  const [rows,owners]=await Promise.all([listRequests(db,req.actor,filter,req.query),
+  const [rows,owners]=await Promise.all([listRequests(db,req.actor,filter,req.query,{orderLinks:true}),
     admin?getUsers(db,{roleCode:'SALE'}):[]]);
   const query=new URLSearchParams(Object.entries(filter).filter(([,value])=>value)).toString();
   return res.render('admin/crm/request-list',{pageTitle:'Yêu cầu',items:rows.items,owners,filter,
@@ -19,9 +19,10 @@ export async function requests(req,res) {
 }
 export async function showRequest(req,res) {
   const {db}=req.app.locals;
-  const [item,quotes]=await Promise.all([getRequest(db,req.actor,req.params.id),quotePanel(db,req.actor,req.params.id)]);
+  const [item,quotes]=await Promise.all([getRequest(db,req.actor,req.params.id,{orderLinks:true}),quotePanel(db,req.actor,req.params.id)]);
   const owners=req.actor.roleCode==='ADMIN'?await getUsers(db,{roleCode:'SALE',OR:[{active:true},{id:item.ownerId||undefined}].filter(option=>option.active||option.id)}):[];
   return res.render('admin/crm/request-detail',{pageTitle:'Yêu cầu YC-'+item.id,item,owners,quotes,
+    continueToOrder:req.query.lapDon==='1',
     transitions:nextStatuses(item.status,req.actor.roleCode)});
 }
 const mutation=action=>async (req,res)=>{

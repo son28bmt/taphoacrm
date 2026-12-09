@@ -34,7 +34,8 @@ export async function quotePanel(db,actor,rawId) {
   const priceGroup=request.customer.priceGroup;
   const versions=await db.quoteVersion.findMany({where:{requestId:id,request:requestScope(actor)},orderBy:{version:'desc'},
     select:{version:true,total:true,createdAt:true,sellerName:true,priceGroup:true}});
-  const items=activeStatuses.includes(request.status)?itemsFor(request).map(({product,...line})=>({
+  const canQuote=activeStatuses.includes(request.status)||(request.status==='WON'&&!versions.length);
+  const items=canQuote?itemsFor(request).map(({product,...line})=>({
     ...line,unitPrice:product?.groupPrices?.[priceGroup]??product?.groupPrices?.STANDARD??''
   })):[];
   return {items,versions,priceGroup};
@@ -45,7 +46,9 @@ export async function createQuote(db,actor,rawId,body) {
   const note=parse(optionalText(500),body.note);
   return db.$transaction(async tx=>{
     const request=await quoteRequest(tx,actor,id);
-    if (!activeStatuses.includes(request.status)) throw new HttpError(409,'Hãy mở lại yêu cầu trước khi lập báo giá mới.');
+    if (!activeStatuses.includes(request.status)&&request.status!=='WON') {
+      throw new HttpError(409,'Hãy mở lại yêu cầu trước khi lập báo giá mới.');
+    }
     const lines=itemsFor(request);
     if (!lines.length) throw new HttpError(400,'Yêu cầu chưa có mặt hàng có thể báo giá.');
     const items=lines.map(({id:lineId,productId,sku,title,quantity,unit})=>({
@@ -55,6 +58,7 @@ export async function createQuote(db,actor,rawId,body) {
       data:{revision:{increment:1}}});
     if (!updated.count) throw new HttpError(409,'Yêu cầu vừa thay đổi. Hãy tải lại trang.');
     const latest=await tx.quoteVersion.findFirst({where:{requestId:id},orderBy:{version:'desc'},select:{version:true}});
+    if (request.status==='WON'&&latest) throw new HttpError(409,'Hãy mở lại yêu cầu trước khi lập báo giá mới.');
     const total=items.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0);
     const quote=await tx.quoteVersion.create({data:{requestId:id,version:(latest?.version||0)+1,items,total,note,
       priceGroup:request.customer.priceGroup,customerName:request.customer.name,sellerName:actor.name}});

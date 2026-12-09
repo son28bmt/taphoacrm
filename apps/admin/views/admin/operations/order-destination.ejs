@@ -1,0 +1,21 @@
+<% const selected=deliveryPointId|| (destination.address?'manual':''); %>
+<div class="stack" data-order-destination>
+  <label>Điểm giao
+    <select name="deliveryPointId">
+      <option value="" <%= !selected?'selected':'' %>>Bổ sung sau</option>
+      <option value="manual" <%= selected==='manual'?'selected':'' %>>Nhập địa chỉ riêng cho đơn</option>
+      <% for (const point of points) { %><option value="<%= point.id %>" data-branch="<%= point.branchId %>"
+        data-address="<%= point.address %>" <%= point.id===selected?'selected':'' %>><%= point.name %></option><% } %>
+    </select>
+  </label>
+  <p class="muted" data-sales-address hidden></p>
+  <fieldset class="form-grid" data-order-address <%= selected==='manual'?'':'hidden disabled' %>>
+    <legend>Địa chỉ riêng</legend>
+    <label class="full">Địa chỉ <input name="deliveryAddress" minlength="5" maxlength="400" value="<%= selected==='manual'?destination.address:'' %>" required></label>
+    <label>Người nhận <input name="deliveryContact" maxlength="120" value="<%= selected==='manual'?destination.contactName:'' %>" placeholder="<%= customer.name %>"></label>
+    <label>Điện thoại <input name="deliveryPhone" type="tel" maxlength="24" value="<%= selected==='manual'?destination.phone:'' %>" placeholder="<%= customer.phone %>"></label>
+    <small class="full muted">Nếu để trống người nhận hoặc điện thoại, đơn sẽ dùng thông tin của khách.</small>
+    <label class="full">Khung giờ giao (tùy chọn) <input name="deliveryWindow" maxlength="120" value="<%= selected==='manual'?destination.window:'' %>"></label>
+  </fieldset>
+</div>
+<script type="module" src="/public/js/order-destination.js?v=1"></script>

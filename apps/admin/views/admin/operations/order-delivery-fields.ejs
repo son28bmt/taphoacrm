@@ -6,9 +6,7 @@
   <label>Kho xuất <select name="warehouseId" required>
     <% for (const warehouse of warehouses) { %><option value="<%= warehouse.id %>" data-branch="<%= warehouse.branchId %>"><%= warehouse.name %></option><% } %>
   </select></label>
-  <label>Điểm giao <select name="deliveryPointId" required aria-describedby="sales-address">
-    <% for (const point of points) { %><option value="<%= point.id %>" data-branch="<%= point.branchId %>" data-address="<%= point.address %>"><%= point.name %></option><% } %>
-  </select><small class="muted" id="sales-address" data-sales-address></small></label>
+  <%- include('order-destination',{points,deliveryPointId:null,destination:{},customer:data.customer??data.source.customer}) %>
   <div class="sales-delivery-pair">
     <label>Ngày giao <input type="date" name="deliveryOn" min="<%= today %>" value="<%= today %>" required></label>
     <label>Thanh toán <select name="payment" required>

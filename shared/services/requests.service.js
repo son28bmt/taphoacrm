@@ -16,18 +16,20 @@ export const requestSelect={
 };
 export const requestOrder=[{createdAt:'desc'},{id:'desc'}];
 
-export async function listRequests(db,actor,filters,query) {
+export async function listRequests(db,actor,filters,query,{orderLinks=false}={}) {
   const page=pagination(query);
   const items=await db.request.findMany({
-    where:requestFilter(actor,filters),orderBy:requestOrder,select:requestSelect,skip:page.skip,take:page.take
+    where:requestFilter(actor,filters),orderBy:requestOrder,
+    select:{...requestSelect,...(orderLinks?{salesOrder:{select:{id:true}}}:{})},skip:page.skip,take:page.take
   });
   return {items:items.slice(0,pageSize),page:page.page,hasNext:items.length>pageSize};
 }
 
-export async function getRequest(db,actor,id) {
+export async function getRequest(db,actor,id,{orderLinks=false}={}) {
   const admin=actor.roleCode==='ADMIN';
   const item=await db.request.findFirst({where:{id:parse(uuid,id),...requestScope(actor)},
     select:{...requestSelect,
+      ...(orderLinks?{salesOrder:{select:{id:true}}}:{}),
       items:{orderBy:{position:'asc'},select:{id:true,sku:true,title:true,quantity:true,unit:true}},
       history:{orderBy:[{createdAt:'desc'},{id:'desc'}],select:{action:true,actorName:true,before:true,after:true,createdAt:true}},
       careNotes:{orderBy:[{createdAt:'desc'},{id:'desc'}],select:{body:true,actorName:true,createdAt:true}},

@@ -432,8 +432,8 @@ model SalesOrder {
   team           SalesTeam             @relation(fields: [teamId], references: [id])
   ownerId        String                @db.Char(36)
   owner          User                  @relation(fields: [ownerId], references: [id])
-  deliveryPointId String               @db.Char(36)
-  deliveryPoint  CustomerDeliveryPoint @relation(fields: [deliveryPointId], references: [id])
+  deliveryPointId String?               @db.Char(36)
+  deliveryPoint  CustomerDeliveryPoint? @relation(fields: [deliveryPointId], references: [id], onDelete: Restrict)
   destination    Json
   deliveryOn     DateTime              @db.Date
   deliveryShift  TripShift?

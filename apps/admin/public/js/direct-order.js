@@ -6,7 +6,6 @@ const composer=document.querySelector('[data-sales-composer]');
 
 if (composer) {
   const {teamId,warehouseId,deliveryPointId}=composer.elements;
-  const address=composer.querySelector('[data-sales-address]');
   const branchName=composer.querySelector('[data-sales-branch]');
   const branchMessage=composer.querySelector('[data-sales-branch-message]');
   const save=composer.querySelector('[data-save-order]');
@@ -22,22 +21,17 @@ if (composer) {
     const branch=team?.dataset.branch;
     branchName.textContent=team?.dataset.branchName||'';
     for (const select of [warehouseId,deliveryPointId]) {
-      for (const option of select.options) option.disabled=option.hidden=option.dataset.branch!==branch;
+      for (const option of select.options) option.disabled=option.hidden=Boolean(option.dataset.branch&&option.dataset.branch!==branch);
       if (select.selectedIndex<0||select.selectedOptions[0].disabled) {
         select.selectedIndex=[...select.options].findIndex(option=>!option.disabled);
       }
     }
-    const missing=[warehouseId.selectedIndex<0&&'kho xuất',deliveryPointId.selectedIndex<0&&'điểm giao của khách'].filter(Boolean);
-    branchMessage.hidden=!missing.length;
-    branchMessage.textContent=missing.length?'Chi nhánh của đội Sale đang thiếu '+missing.join(' và ')+'.':'';
-    syncAddress();
+    branchMessage.hidden=warehouseId.selectedIndex>=0;
+    branchMessage.textContent='Chi nhánh của đội Sale đang thiếu kho xuất.';
+    deliveryPointId.dispatchEvent(new Event('change'));
     previousTeam=teamId.value;
     previousWarehouse=warehouseId.value;
     updateSave();
-  }
-
-  function syncAddress() {
-    address.textContent=deliveryPointId.selectedOptions[0]?.dataset.address||'';
   }
 
   function updateSave() {
@@ -179,10 +173,8 @@ if (composer) {
     previousWarehouse=warehouseId.value;
     updateSave();
   });
-  deliveryPointId.addEventListener('change',syncAddress);
   const warehousesByBranch=new Set([...warehouseId.options].map(option=>option.dataset.branch));
-  const pointsByBranch=new Set([...deliveryPointId.options].map(option=>option.dataset.branch));
-  const readyTeam=[...teamId.options].find(option=>warehousesByBranch.has(option.dataset.branch)&&pointsByBranch.has(option.dataset.branch));
+  const readyTeam=[...teamId.options].find(option=>warehousesByBranch.has(option.dataset.branch));
   if (readyTeam) teamId.value=readyTeam.value;
   document.addEventListener('keydown',event=>{
     if (event.ctrlKey||event.altKey||event.metaKey||event.shiftKey||event.repeat) return;

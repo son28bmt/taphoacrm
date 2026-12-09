@@ -7,6 +7,7 @@ const reorderLink=(config,quote)=>config.CLIENT_ORIGIN.origin+'/lien-he?bao-gia=
 
 export async function saveQuote(req,res) {
   const quote=await createQuote(req.app.locals.db,req.actor,req.params.id,req.body);
+  if (req.body.continueToOrder==='1') return res.redirect(303,'/quan-tri/van-hanh/don-ban/tu-yeu-cau/'+quote.requestId);
   return res.redirect(303,quoteBase(quote.requestId)+'/'+quote.version);
 }
 

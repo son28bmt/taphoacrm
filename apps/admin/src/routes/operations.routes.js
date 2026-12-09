@@ -5,7 +5,7 @@ import { adminOnly } from '../../../../shared/middleware/authorize.js';
 import { verifyCsrf } from '../../../../shared/middleware/csrf.js';
 import { operationsRoles,operationsSetup,saveOperationsSetup,setupProductChoices,setupTabs } from '../../../../shared/services/operations.service.js';
 import { changeCredit,changeOpeningReceivable,openingReceivable } from '../../../../shared/services/credit.service.js';
-import { amendSalesOrder,cancelSalesOrder,changeOrder,changePrepaidRefund,changePrepayment,createDirectOrder,createOrderFromQuote,directOrderForm,getSalesOrder,listSalesOrders,orderForm,orderPayments,orderStatuses } from '../../../../shared/services/sales-orders.service.js';
+import { amendSalesOrder,cancelSalesOrder,changeOrder,changePrepaidRefund,changePrepayment,createDirectOrder,createOrderFromQuote,directOrderForm,getSalesOrder,listSalesOrders,orderForm,orderPayments,orderStatuses,updateOrderDestination } from '../../../../shared/services/sales-orders.service.js';
 import { calculateSalesAmount,priceGroups } from '../../../../shared/utils/pricing.js';
 import { todayInVietnam } from '../../../../shared/utils/dates.js';
 import { links } from '../../../../shared/utils/pagination.js';
@@ -109,6 +109,7 @@ operationsRoutes.get(orders,authenticate,async(req,res)=>{
 operationsRoutes.get(orders+'/tu-yeu-cau/:id',authenticate,async(req,res)=>{
   const data=await orderForm(req.app.locals.db,req.actor,req.params.id);
   if (data.source.salesOrder) return res.redirect(303,'/quan-tri'+orders+'/'+data.source.salesOrder.id);
+  if (!data.source.quotes.length) return res.redirect(303,'/quan-tri/yeu-cau/'+data.source.id+'?lapDon=1#bao-gia');
   return res.render('admin/operations/order-form',{pageTitle:'Tạo đơn từ báo giá',data,orderPayments});
 });
 operationsRoutes.get(orders+'/truc-tiep',authenticate,async(req,res)=>{
@@ -139,6 +140,10 @@ operationsRoutes.get(orders+'/:id',authenticate,async(req,res)=>{
 operationsRoutes.post(orders+'/:id/sua',authenticate,verifyCsrf,async(req,res)=>{
   await amendSalesOrder(req.app.locals.db,req.actor,req.params.id,req.body);
   return res.redirect(303,'/quan-tri'+orders+'/'+req.params.id+'?saved=1');
+});
+operationsRoutes.post(orders+'/:id/diem-giao',authenticate,verifyCsrf,async(req,res)=>{
+  await updateOrderDestination(req.app.locals.db,req.actor,req.params.id,req.body);
+  return res.redirect(303,orderRoot+'/'+req.params.id+'?saved=1#diem-giao');
 });
 operationsRoutes.post(orders+'/:id/huy',authenticate,verifyCsrf,async(req,res)=>{
   await cancelSalesOrder(req.app.locals.db,req.actor,req.params.id,req.body);

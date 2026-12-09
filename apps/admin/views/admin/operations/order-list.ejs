@@ -36,7 +36,7 @@
     <thead><tr><th>Đơn</th><th>Điểm giao</th><th>Kho xuất</th><% if (actor.roleCode==='ADMIN') { %><th>Người lập</th><% } %><th class="numeric">Giá trị</th><th>Trạng thái</th></tr></thead>
     <tbody><% for (const order of items) { %><tr>
       <td class="document-id"><a class="inline-link" href="<%= root %>/<%= order.id %>">ĐB-<%= order.id %></a></td>
-      <td><%= order.destination.name %></td><td><%= order.branch.name %> · <%= order.warehouse.name %></td>
+      <td class="wrap-anywhere"><%= (order.deliveryPointId?order.destination.name:order.destination.address)||'Chưa bổ sung' %></td><td><%= order.branch.name %> · <%= order.warehouse.name %></td>
       <% if (actor.roleCode==='ADMIN') { %><td><%= order.owner.name %></td><% } %>
       <td class="numeric"><%= formatVnd(order.total) %></td><td><%= order.submissions.length?'Chờ duyệt giá':orderStatuses[order.status] %></td>
     </tr><% } %></tbody>

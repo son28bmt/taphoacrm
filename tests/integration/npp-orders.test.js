@@ -8,6 +8,79 @@ import { saveOperationsSetup } from '../../shared/services/operations.service.js
 import { siteDefaults } from '../../shared/services/settings.service.js';
 import { todayInVietnam } from '../../shared/utils/dates.js';
 
+test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sau khi lưu nháp',async t=>{
+  const {db,agent}=await testApp(t);
+  const admin=await account(db);
+  const sale=await account(db,'SALE',admin);
+  const setup=(action,body)=>saveOperationsSetup(db,admin,action,body);
+  const branch=await setup('branch',{code:'CN-DG',name:'Chi nhánh giao hàng'});
+  const warehouse=await setup('warehouse',{code:'K-DG',name:'Kho giao hàng',branchId:branch.id});
+  const team=await setup('team',{code:'S-DG',name:'Đội bán hàng',branchId:branch.id});
+  await setup('access',{role:'SALES',userId:sale.id,branchId:branch.id,teamId:team.id});
+  const products=[];
+  for (const [suffix,name] of [['GAO','Gạo đóng bao'],['MUOI','Muối đóng bao']]) {
+    const code='DG-'+suffix;
+    const product=await db.content.create({data:{title:name,kind:'PRODUCT',status:'PUBLISHED',slug:code.toLowerCase(),
+      code,summary:'',body:'',orderUnit:'BAO',minOrderQty:1}});
+    const sku=await setup('sku',{code,name,baseUnit:'BAO',contentId:product.id});
+    await db.stockBalance.create({data:{warehouseId:warehouse.id,skuId:sku.id,onHand:10}});
+    products.push({productId:product.id,skuId:sku.id,quantity:products.length+2,unit:'BAO'});
+  }
+  const quoted=await intake(db,siteDefaults,serviceInquiry({quoteItems:products.map(({skuId,...line})=>line)}));
+  const request=await db.request.update({where:{id:quoted.id},data:{ownerId:sale.id}});
+  const browser=agent();
+  const token=await login(browser,sale);
+  const post=(url,body)=>browser.post(url).type('form').send({_csrf:token,...body});
+  const requests='/quan-tri/yeu-cau';
+  const orders='/quan-tri/van-hanh/don-ban';
+  const composer=orders+'/tu-yeu-cau/'+request.id;
+  await browser.get(requests).expect(200,/Lên đơn bán/);
+  const quoteForm=requests+'/'+request.id+'?lapDon=1#bao-gia';
+  await browser.get(composer).expect(303).expect('Location',quoteForm);
+  await browser.get(quoteForm.split('#')[0]).expect(200,/Lưu báo giá và tiếp tục/).expect(/Muối đóng bao/);
+  const items=await db.requestItem.findMany({where:{requestId:request.id},orderBy:{position:'asc'}});
+  const prices=Object.fromEntries(items.map((line,index)=>['price_'+line.id,index?37000:125000]));
+  await post(requests+'/'+request.id+'/bao-gia',{...prices,continueToOrder:'1'}).expect(303).expect('Location',composer);
+  const quote=await db.quoteVersion.findFirstOrThrow({where:{requestId:request.id}});
+  await browser.get(composer).expect(200,/Mặt hàng trong báo giá/).expect(/Bổ sung sau/).expect(/Chốt báo giá và lưu đơn nháp/);
+  const fields={teamId:team.id,warehouseId:warehouse.id,quoteId:quote.id,deliveryOn:todayInVietnam(),payment:'COD'};
+  const created=await post(composer,fields).expect(303);
+  const location=created.headers.location;
+  const id=location.split('/').at(-1);
+  await post(composer,fields).expect(303).expect('Location',location);
+  assert.equal(await db.salesOrder.count({where:{sourceId:request.id}}),1);
+  assert.equal((await db.request.findUniqueOrThrow({where:{id:request.id}})).status,'WON');
+  const draft=await db.salesOrder.findUniqueOrThrow({where:{id},include:{lines:{orderBy:{position:'asc'}}}});
+  assert.equal(draft.deliveryPointId,null);
+  assert.deepEqual(draft.destination,{});
+  assert.equal(draft.total.toString(),'361000');
+  assert.deepEqual(draft.lines.map(line=>[line.quantity,line.unitPrice.toString()]),[[2,'125000'],[3,'37000']]);
+  await browser.get(requests).expect(200,/Mở đơn bán/);
+  await browser.get(composer).expect(303).expect('Location',location);
+  await browser.get(location).expect(200,/Bổ sung điểm giao/);
+  await post(location+'/gui-duyet',{revision:'0'}).expect(400,/Bổ sung địa chỉ giao hàng/);
+  await post(location+'/diem-giao',{revision:'0',deliveryPointId:randomUUID()}).expect(400,/không thuộc khách hàng/);
+  await post(location+'/diem-giao',{revision:'0',deliveryPointId:'manual',deliveryAddress:'12 Lê Duẩn',
+    deliveryContact:'Chị Lan',deliveryPhone:'0903123456'}).expect(303);
+  await browser.get(location).expect(200,/12 Lê Duẩn/).expect(/Chị Lan/).expect(/Gửi duyệt/);
+  assert.equal(await db.customerDeliveryPoint.count({where:{customerId:request.customerId}}),0);
+  await post(location+'/diem-giao',{revision:'0',deliveryPointId:''}).expect(409);
+  await post(location+'/gui-duyet',{revision:'1'}).expect(303);
+  await post(location+'/diem-giao',{revision:'2',deliveryPointId:''}).expect(409);
+  assert.equal((await db.salesOrderSubmission.findFirstOrThrow({where:{orderId:id}})).snapshot.destination.address,'12 Lê Duẩn');
+  const direct=orders+'/truc-tiep/'+request.customerId;
+  await browser.get(direct).expect(200,/Bổ sung sau/);
+  const directFields={teamId:team.id,warehouseId:warehouse.id,deliveryOn:todayInVietnam(),payment:'COD',creationKey:randomUUID(),
+    lines:JSON.stringify([{skuId:products[0].skuId,unit:'BAO',quantity:'1',price:'125000'}])};
+  await post(direct,{...directFields,deliveryPointId:'manual',deliveryAddress:'x'}).expect(400,/địa chỉ giao hàng/);
+  const directSave=await post(direct,{...directFields,deliveryPointId:'manual',deliveryAddress:'45 Hàm Nghi'}).expect(303);
+  const directId=directSave.headers.location.split('/').at(-1);
+  const directOrder=await db.salesOrder.findUniqueOrThrow({where:{id:directId}});
+  assert.equal(directOrder.destination.address,'45 Hàm Nghi');
+  assert.equal(directOrder.destination.phone,(await db.customer.findUniqueOrThrow({where:{id:request.customerId}})).phone);
+  assert.equal(await db.customerDeliveryPoint.count({where:{customerId:request.customerId}}),0);
+});
+
 test('phiếu nhập nhiều SKU giữ dữ liệu khi lỗi và ghi cả phiếu một lần',async t=>{
   const {db,agent}=await testApp(t);
   const admin=await account(db);

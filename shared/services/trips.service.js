@@ -135,7 +135,7 @@ export async function tripDetail(db,actor,rawId,query={}) {
     canEdit&&trip.status==='DRAFT'?db.salesOrder.findMany({where:{warehouseId:trip.warehouseId,status:'APPROVED',
       ...dueForTrip(trip),id:{notIn:trip.stops.map(stop=>stop.orderId)},
       ...(suggestedZone&&!allZones?{AND:[{OR:[{deliveryPoint:{zoneId:suggestedZone.id}},
-        {deliveryPoint:{zoneId:null},customer:{zoneId:suggestedZone.id}}]}]}:{}),
+        {deliveryPointId:{not:null},deliveryPoint:{is:{zoneId:null}},customer:{zoneId:suggestedZone.id}}]}]}:{}),
       lines:{some:{pickedQuantity:{gt:db.salesOrderLine.fields.allocatedQuantity}}}},
       orderBy:[{deliveryOn:'asc'},{id:'asc'}],take:25,select:{id:true,destination:true,
         deliveryPoint:{select:{zone:{select:{name:true}}}},customer:{select:{zone:{select:{name:true}}}},lines:{select:{

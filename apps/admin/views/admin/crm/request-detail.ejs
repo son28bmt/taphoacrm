@@ -6,8 +6,8 @@
    const historyLabel=value=>value.status?statuses[value.status]+(value.lossReason?' · '+value.lossReason:''):Object.hasOwn(value,'followUpOn')?(value.followUpOn||'Bỏ hẹn'):Object.hasOwn(value,'ownerId')?(value.name||'Chưa phân công'):
      Object.hasOwn(value,'conflict')?(value.conflict?'Cần đối chiếu':'Đã đối chiếu'):''; %>
 <p><a class="inline-link" href="/quan-tri/yeu-cau">Danh sách yêu cầu</a></p>
-<% if (item.status==='WON' && (actor.roleCode==='ADMIN'||item.ownerId===actor.id&&actor.operationsAccess?.some(entry=>entry.role==='SALES'))) { %>
-  <div><a class="button" href="/quan-tri/van-hanh/don-ban/tu-yeu-cau/<%= item.id %>">Mở đơn bán</a></div>
+<% if ((item.salesOrder||item.kind==='QUOTE'&&item.status!=='LOST')&&(actor.roleCode==='ADMIN'||actor.operationsAccess?.some(entry=>entry.role==='SALES'))) { %>
+  <div><a class="button" href="/quan-tri/van-hanh/don-ban/tu-yeu-cau/<%= item.id %>"><%= item.salesOrder?'Mở đơn bán':'Lên đơn bán' %></a></div>
 <% } %>
 <div class="admin-grid">
   <section class="panel stack">
@@ -77,9 +77,16 @@
 <% if (item.kind==='QUOTE') { %>
 <section class="panel stack" id="bao-gia">
   <h2>Báo giá</h2>
+  <% if (continueToOrder&&!quotes.versions.length) { %><p class="notice"><%= quotes.items.length
+    ?'Nhập đơn giá khách đã chốt cho từng mặt hàng để tiếp tục lập đơn.'
+    :'Yêu cầu này chưa có mặt hàng để lập báo giá.' %></p><% } %>
+  <% if (continueToOrder&&!quotes.versions.length&&!quotes.items.length) { %>
+    <div><a class="button secondary" href="/quan-tri/van-hanh/don-ban/truc-tiep/<%= item.customerId %>">Lập đơn bán trực tiếp</a></div>
+  <% } %>
   <% if (quotes.items.length) { %>
     <form class="stack" method="post" action="<%= base %>/bao-gia">
       <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <% if (continueToOrder) { %><input type="hidden" name="continueToOrder" value="1"><% } %>
       <p>Nhóm giá <strong><%= priceGroups[quotes.priceGroup] %></strong></p>
       <div class="form-grid">
         <% for (const line of quotes.items) { %>
@@ -89,7 +96,7 @@
         <% } %>
       </div>
       <label>Ghi chú trên báo giá <textarea name="note" maxlength="500" rows="2"></textarea></label>
-      <div><button type="submit">Lưu phiên bản báo giá</button></div>
+      <div><button type="submit"><%= continueToOrder?'Lưu báo giá và tiếp tục':'Lưu phiên bản báo giá' %></button></div>
     </form>
   <% } %>
   <% if (quotes.versions.length) { %>

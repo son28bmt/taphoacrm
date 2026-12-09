@@ -2,17 +2,19 @@
 <% const base='/quan-tri/van-hanh/don-ban/'+order.id; %>
 <% const payment=order.submissions[0]?.prepayment; %>
 <% const pricing=order.submissions[0]?.priceReview; %>
+<% const hasDestination=Boolean(order.deliveryPointId||order.destination.address); %>
 <p><a class="inline-link" href="/quan-tri/van-hanh/don-ban">Danh sách đơn bán</a></p>
 <section class="panel stack">
   <h2 class="wrap-anywhere">ĐB-<%= order.id %></h2>
   <dl class="facts">
     <dt>Trạng thái</dt><dd><%= orderStatuses[order.status] %></dd>
     <dt>Khách hàng</dt><dd><%= order.customer.name %></dd>
-    <% if (order.quote) { %><dt>Báo giá nguồn</dt><dd>Phiên bản <%= order.quote.version %> · YC-<%= order.sourceId %></dd>
+    <% if (order.quote) { %><dt>Báo giá nguồn</dt><dd>Phiên bản <%= order.quote.version %> · <a class="inline-link wrap-anywhere" href="/quan-tri/yeu-cau/<%= order.sourceId %>">YC-<%= order.sourceId %></a></dd>
     <% } else { %><dt>Nguồn đơn</dt><dd>Lập trực tiếp</dd><% } %>
     <dt>Kho xuất</dt><dd><%= order.branch.name %> · <%= order.warehouse.name %></dd>
-    <dt>Điểm giao</dt><dd><%= order.destination.name %> · <%= order.destination.address %></dd>
-    <dt>Người nhận</dt><dd><%= order.destination.contactName %> · <%= order.destination.phone %></dd>
+    <dt>Điểm giao</dt><dd><%= hasDestination?[order.destination.name,order.destination.address].filter(Boolean).join(' · '):'Chưa bổ sung' %>
+      <% if (order.actions.edit) { %> · <a class="inline-link" href="#diem-giao"><%= hasDestination?'Sửa điểm giao':'Bổ sung điểm giao' %></a><% } %></dd>
+    <% if (order.destination.address) { %><dt>Người nhận</dt><dd><%= [order.destination.contactName,order.destination.phone].filter(Boolean).join(' · ') %></dd><% } %>
     <dt>Ngày giao</dt><dd><%= order.deliveryOn.toISOString().slice(0,10).split('-').reverse().join('/') %><%= order.destination.window?' · '+order.destination.window:'' %></dd>
     <dt>Thanh toán</dt><dd><%= orderPayments[order.payment] %></dd>
     <% if (order.payment==='PREPAID'&&order.status==='SUBMITTED') { %>
@@ -37,6 +39,17 @@
     <tfoot><tr><th colspan="5">Tổng cộng</th><td class="numeric"><strong><%= formatVnd(order.total) %></strong></td></tr></tfoot>
   </table></div>
 </section>
+<% if (order.actions.edit) { %>
+  <section class="panel stack" id="diem-giao">
+    <h2>Điểm giao của đơn</h2>
+    <form method="post" action="<%= base %>/diem-giao" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf() %>">
+      <input type="hidden" name="revision" value="<%= order.revision %>">
+      <%- include('order-destination',{points:order.deliveryPoints,deliveryPointId:order.deliveryPointId,destination:order.destination,customer:order.customer}) %>
+      <div><button class="secondary" type="submit">Lưu điểm giao</button></div>
+    </form>
+  </section>
+<% } %>
 <% if (order.actions.edit||order.actions.review||order.actions.returnOrder||order.actions.confirmPrepaid||order.actions.reversePrepaid) { %>
   <section class="panel stack" id="xu-ly-don">
     <h2>Xử lý đơn</h2>
@@ -50,7 +63,8 @@
         <button type="submit">Gửi duyệt</button>
       </form>
     <% } else if (order.actions.edit) { %>
-      <p class="notice"><%= order.payment==='CREDIT'?'Đơn công nợ cần hạn mức cho khách tại chi nhánh và tổng tiền lớn hơn 0.':!order.branch.allowPrepaid?'Chi nhánh chưa bật nhận đơn trả trước.':'Đơn trả trước cần có tổng tiền lớn hơn 0.' %></p>
+      <% if (!hasDestination) { %><p class="notice">Bổ sung <a class="inline-link" href="#diem-giao">điểm giao của đơn</a> trước khi gửi duyệt.</p>
+      <% } else { %><p class="notice"><%= order.payment==='CREDIT'?'Đơn công nợ cần hạn mức cho khách tại chi nhánh và tổng tiền lớn hơn 0.':!order.branch.allowPrepaid?'Chi nhánh chưa bật nhận đơn trả trước.':'Đơn trả trước cần có tổng tiền lớn hơn 0.' %></p><% } %>
     <% } %>
     <% if (order.actions.confirmPrepaid) { %>
       <form class="stack" method="post" action="<%= base %>/xac-nhan-tien">

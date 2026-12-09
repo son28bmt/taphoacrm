@@ -1,4 +1,5 @@
 <%- include('../../partials/admin-header',{customPageHead:true}) %>
+<% const canOrder=actor.roleCode==='ADMIN'||actor.operationsAccess?.some(entry=>entry.role==='SALES'); %>
 <div class="section-head admin-page-head">
   <h1><%= pageTitle %></h1>
   <span class="muted"><%= items.length %> yêu cầu trên trang</span>
@@ -29,7 +30,7 @@
 <section class="panel stack">
   <% if (items.length) { %>
     <div class="table-scroll"><table>
-      <thead><tr><th>Yêu cầu</th><th>Khách hàng</th><th>Loại</th><th>Trạng thái</th><th>Sale phụ trách</th><th>Ngày tạo</th><th>Hẹn liên hệ</th></tr></thead>
+      <thead><tr><th>Yêu cầu</th><th>Khách hàng</th><th>Loại</th><th>Trạng thái</th><th>Sale phụ trách</th><th>Ngày tạo</th><th>Hẹn liên hệ</th><% if (canOrder) { %><th>Thao tác</th><% } %></tr></thead>
       <tbody><% for (const item of items) { %>
         <tr>
           <td><a class="inline-link wrap-anywhere" href="/quan-tri/yeu-cau/<%= item.id %>">YC-<%= item.id %></a>
@@ -39,6 +40,11 @@
           <td><%= requestKinds[item.kind] %></td><td><span class="status status-<%= item.status %>"><%= statuses[item.status] %></span></td>
           <td><%= item.owner?.name || 'Chưa phân công' %></td><td><%= formatDate(item.createdAt) %></td>
           <td><%= item.followUpOn ? item.followUpOn.toISOString().slice(0,10).split('-').reverse().join('/') : '—' %></td>
+          <% if (canOrder) { %><td>
+            <% if (item.salesOrder||(item.kind==='QUOTE'&&item.status!=='LOST')) { %>
+              <a class="button secondary" href="/quan-tri/van-hanh/don-ban/tu-yeu-cau/<%= item.id %>"><%= item.salesOrder?'Mở đơn bán':'Lên đơn bán' %></a>
+            <% } else { %>—<% } %>
+          </td><% } %>
         </tr>
       <% } %></tbody>
     </table></div>

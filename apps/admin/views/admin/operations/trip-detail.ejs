@@ -137,7 +137,7 @@
         <a class="inline-link" href="<%= base %><%= allZones?'':'?allZones=1' %>"><%= allZones?'Chỉ xem cùng khu vực':'Xem mọi khu vực' %></a></p>
     <% } %>
     <% if (!candidates.length) { %><p class="muted">Chưa có hàng đã soạn còn trống tại kho này.</p><% } %>
-    <% for (const order of candidates) { const zone=order.deliveryPoint.zone??order.customer.zone; %>
+    <% for (const order of candidates) { const zone=order.deliveryPoint&&(order.deliveryPoint.zone??order.customer.zone); %>
       <details><summary><%= order.destination.name %> · <%= order.destination.address %><%= zone?' · '+zone.name:'' %><%= order.retry?' · Giao lại từ '+order.retry.stop.trip.routeName:'' %></summary>
         <form method="post" class="stack" action="<%= base %>/them-diem">
           <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">

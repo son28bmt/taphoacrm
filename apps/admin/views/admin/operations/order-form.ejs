@@ -1,10 +1,10 @@
 ﻿<%- include('../../partials/admin-header',{customPageHead:true}) %>
-<% const {source,warehouses,teams,points}=data; %>
+<% const {source,warehouses,teams}=data; %>
 <div class="section-head admin-page-head">
   <h1>Tạo đơn từ báo giá</h1>
   <div class="actions"><a class="inline-link" href="/quan-tri/yeu-cau/<%= source.id %>">Về yêu cầu của <%= source.customer.name %></a></div>
 </div>
-<% if (source.quotes.length && warehouses.length && teams.length && points.length) { %>
+<% if (source.quotes.length && warehouses.length && teams.length) { %>
   <form class="sales-composer" method="post" data-sales-composer>
     <input type="hidden" name="_csrf" value="<%= csrf() %>">
     <section class="panel stack sales-items">
@@ -32,11 +32,11 @@
       <dl class="sales-totals">
         <div class="sales-grand-total"><dt>Tổng báo giá</dt><dd data-order-total><%= formatVnd(source.quotes[0].total) %></dd></div>
       </dl>
-      <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9">Lưu đơn nháp <span class="sales-key">F9</span></button>
+      <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9"><%= source.status==='WON'?'Lưu đơn nháp':'Chốt báo giá và lưu đơn nháp' %> <span class="sales-key">F9</span></button>
     </section>
   </form>
-  <script type="module" src="/public/js/direct-order.js?v=6"></script>
+  <script type="module" src="/public/js/direct-order.js?v=7"></script>
 <% } else { %>
-  <p class="panel notice">Cần ít nhất một phiên bản báo giá, đội Sale, kho và điểm giao của khách trong phạm vi được cấp.</p>
+  <p class="panel notice">Cần ít nhất một phiên bản báo giá, đội Sale và kho xuất trong phạm vi được cấp.</p>
 <% } %>
 </main></div></div></body></html>
