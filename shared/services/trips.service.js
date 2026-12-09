@@ -51,19 +51,29 @@ async function tripChoices(db,warehouses) {
 
 export async function listTrips(db,actor,query) {
   const access=await tripAccess(db,actor);
-  const {day,driverId}=parse(z.object({day:text(10,10).or(z.literal('')).optional().transform(value=>value?dateOnly(value):undefined),
-    driverId:z.union([uuid,z.literal('')]).optional()}),query);
+  const {day,driverId,orderId}=parse(z.object({day:text(10,10).or(z.literal('')).optional().transform(value=>value?dateOnly(value):undefined),
+    driverId:z.union([uuid,z.literal('')]).optional(),orderId:uuid.optional()}),query);
+  const order=orderId?await dispatchOrder(db,access,orderId):null;
+  const eligibility=order?{warehouseId:order.warehouseId,status:'DRAFT',stops:{none:{orderId}},
+    AND:[{OR:[{day:{gt:order.deliveryOn}},{day:order.deliveryOn,shift:order.deliveryShift??undefined}]}]}:{};
   const {page,skip,take}=pagination(query);
   const admin=actor.roleCode==='ADMIN';
   const [rows,choices,staff]=await Promise.all([
-    db.deliveryTrip.findMany({where:{...access.where,day,...(admin?{driverId:driverId||undefined}:{})},
+    db.deliveryTrip.findMany({where:{...access.where,...eligibility,day,...(admin?{driverId:driverId||undefined}:{})},
       include:tripInfo,orderBy:[{day:'desc'},{shift:'asc'},{id:'asc'}],skip,take}),
-    tripChoices(db,access.dispatcherIds),
+    tripChoices(db,order?[order.warehouseId]:access.dispatcherIds),
     admin?db.user.findMany({where:{OR:[{roleCode:'ADMIN'},{deliveryTrips:{some:{}}},
       {operationsAccess:{some:{role:'DRIVER'}}}]},select:{id:true,name:true,active:true},orderBy:[{name:'asc'},{id:'asc'}]}):[]
   ]);
-  return {rows:rows.slice(0,pageSize),choices,staff,driverId:driverId||'',page,hasNext:rows.length>pageSize,
+  return {rows:rows.slice(0,pageSize),choices,staff,order,driverId:driverId||'',page,hasNext:rows.length>pageSize,
     day:day?.toISOString().slice(0,10)||'',today:todayInVietnam()};
+}
+
+async function dispatchOrder(db,access,id) {
+  const order=await db.salesOrder.findFirst({where:{id,status:'APPROVED',warehouseId:{in:access.dispatcherIds}},
+    select:{id:true,warehouseId:true,deliveryOn:true,deliveryShift:true,customer:{select:{name:true}}}});
+  if (!order) throw missing();
+  return order;
 }
 
 async function scopedTrip(db,access,id) {
@@ -128,12 +138,15 @@ export async function tripDetail(db,actor,rawId,query={}) {
   const canEdit=access.dispatcherIds.includes(trip.warehouseId);
   const canDeliver=trip.status==='HANDED_OFF'&&(actor.roleCode==='ADMIN'||
     trip.driverId===actor.id&&access.driverBranches.includes(trip.warehouse.branchId));
-  const allZones=query.allZones==='1';
+  const orderId=parse(uuid.optional(),query.orderId);
+  const order=orderId?await dispatchOrder(db,access,orderId):null;
+  if (order&&order.warehouseId!==trip.warehouseId) throw missing();
+  const allZones=query.allZones==='1'||Boolean(order);
   const suggestedZone=trip.route?.zone;
-  const [choices,orders]=await Promise.all([
+  const [choices,orders,operationGrants]=await Promise.all([
     canEdit?tripChoices(db,[trip.warehouseId]):null,
     canEdit&&trip.status==='DRAFT'?db.salesOrder.findMany({where:{warehouseId:trip.warehouseId,status:'APPROVED',
-      ...dueForTrip(trip),id:{notIn:trip.stops.map(stop=>stop.orderId)},
+      ...dueForTrip(trip),id:{equals:order?.id,notIn:trip.stops.map(stop=>stop.orderId)},
       ...(suggestedZone&&!allZones?{AND:[{OR:[{deliveryPoint:{zoneId:suggestedZone.id}},
         {deliveryPointId:{not:null},deliveryPoint:{is:{zoneId:null}},customer:{zoneId:suggestedZone.id}}]}]}:{}),
       lines:{some:{pickedQuantity:{gt:db.salesOrderLine.fields.allocatedQuantity}}}},
@@ -141,14 +154,18 @@ export async function tripDetail(db,actor,rawId,query={}) {
         deliveryPoint:{select:{zone:{select:{name:true}}}},customer:{select:{zone:{select:{name:true}}}},lines:{select:{
         id:true,skuCode:true,title:true,baseUnit:true,baseQuantity:true,issuedQuantity:true,pickedQuantity:true,allocatedQuantity:true}},
         deliveryStops:{select:{retryOfId:true,lines:{select:{orderLineId:true,quantity:true}},
-          result:{select:{retryApprovedAt:true,...retrySourceFields}}}}}}):[]
+          result:{select:{retryApprovedAt:true,...retrySourceFields}}}}}}):[],
+    operationsGrants(db,actor,['WAREHOUSE','ACCOUNTANT'])
   ]);
   const candidates=orders.flatMap(({deliveryStops,...order})=>{
     const retries=deliveryStops.filter(stop=>stop.retryOfId);
     const choices=[null,...deliveryStops.map(stop=>stop.result).filter(result=>result?.retryApprovedAt)];
     return choices.map(source=>({...order,retry:source,lines:candidateLines(order,retries,source)})).filter(choice=>choice.lines.length);
   });
-  return {trip,canEdit,canDeliver,choices,candidates,cargo:tripCargo(trip.stops),suggestedZone,allZones};
+  const canIssue=trip.status==='READY'&&operationGrants.some(grant=>grant.role==='WAREHOUSE'&&grant.warehouseId===trip.warehouseId);
+  const canSettle=trip.status==='HANDED_OFF'&&trip.stops.some(stop=>stop.order.payment==='COD')&&
+    operationGrants.some(grant=>grant.role==='ACCOUNTANT'&&grant.branchId===trip.warehouse.branchId);
+  return {trip,canEdit,canDeliver,canIssue,canSettle,choices,candidates,cargo:tripCargo(trip.stops),suggestedZone,allZones,order};
 }
 
 async function verifyTripAssignments(tx,data,warehouse) {
@@ -167,11 +184,19 @@ function tripConflict(error) {
 
 export async function createTrip(db,actor,body) {
   const {routeId,routeName,...data}=parse(tripInput,body);
+  const orderId=parse(uuid.optional(),body.orderId);
   if (data.day<dateOnly(todayInVietnam())) throw new HttpError(400,'Ngày chạy chuyến không thể trước hôm nay.');
   try {
     return await db.$transaction(async tx=>{
-      const {dispatcherIds}=await tripAccess(tx,actor);
-      if (!dispatcherIds.includes(data.warehouseId)) throw forbidden();
+      const access=await tripAccess(tx,actor);
+      if (!access.dispatcherIds.includes(data.warehouseId)) throw forbidden();
+      if (orderId) {
+        const order=await dispatchOrder(tx,access,orderId);
+        if (order.warehouseId!==data.warehouseId||data.day<order.deliveryOn||
+          (+data.day===+order.deliveryOn&&order.deliveryShift&&order.deliveryShift!==data.shift)) {
+          throw new HttpError(400,'Chọn kho, ngày và ca phù hợp với đơn cần xếp chuyến.');
+        }
+      }
       const warehouse=await tx.warehouse.findUniqueOrThrow({where:{id:data.warehouseId}});
       await verifyTripAssignments(tx,data,warehouse);
       const route=routeId?await tx.deliveryRoute.findFirst({where:{id:routeId,zone:{branchId:warehouse.branchId}}}):null;
@@ -359,6 +384,7 @@ export async function changeTrip(db,actor,rawId,action,body) {
         detail={status};
       } else throw missing();
       await audit(tx,actor,'NPP_TRIP_'+action.toUpperCase(),id,{...detail,actingRole:'DISPATCHER'});
+      if (action==='stop') return detail.stopId;
     },{isolationLevel:'ReadCommitted'});
   } catch(error) { tripConflict(error); }
 }

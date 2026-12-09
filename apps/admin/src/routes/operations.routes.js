@@ -22,6 +22,7 @@ import { listCustomers } from '../../../../shared/services/customers.service.js'
 import { forbidden } from '../../../../shared/utils/http-error.js';
 import { worksheets } from '../controllers/stock-worksheets.controller.js';
 import { stockTransferDetail,stockTransferForm,stockTransferLookup,stockTransfers,submitStockTransfer,updateStockTransfer } from '../controllers/stock-transfers.controller.js';
+import { orderTracking } from '../../../../shared/services/order-tracking.service.js';
 
 export const operationsRoutes=Router();
 const setup='/van-hanh/thiet-lap';
@@ -133,9 +134,11 @@ operationsRoutes.post(orders+'/tu-yeu-cau/:id',authenticate,verifyCsrf,async(req
   return res.redirect(303,'/quan-tri'+orders+'/'+order.id);
 });
 operationsRoutes.get(orders+'/:id',authenticate,async(req,res)=>{
-  const order=await getSalesOrder(req.app.locals.db,req.actor,req.params.id);
+  const {db}=req.app.locals;
+  const order=await getSalesOrder(db,req.actor,req.params.id);
+  const tracking=['APPROVED','REFUND_PENDING','CLOSED'].includes(order.status)?await orderTracking(db,req.actor,order):null;
   return res.render('admin/operations/order-detail',{pageTitle:'Đơn bán',order,orderPayments,orderStatuses,
-    calculateSalesAmount,priceGroups,today:todayInVietnam()});
+    tracking,tripStatuses,tripShifts,deliveryOutcomes,settlementStatuses,calculateSalesAmount,priceGroups,today:todayInVietnam()});
 });
 operationsRoutes.post(orders+'/:id/sua',authenticate,verifyCsrf,async(req,res)=>{
   await amendSalesOrder(req.app.locals.db,req.actor,req.params.id,req.body);
@@ -215,7 +218,7 @@ operationsRoutes.get(trips,authenticate,async(req,res)=>{
 });
 operationsRoutes.post(trips,authenticate,verifyCsrf,async(req,res)=>{
   const trip=await createTrip(req.app.locals.db,req.actor,req.body);
-  return res.redirect(303,'/quan-tri'+trips+'/'+trip.id);
+  return res.redirect(303,'/quan-tri'+trips+'/'+trip.id+(req.body.orderId?'?orderId='+req.body.orderId+'#xep-don':''));
 });
 operationsRoutes.get(trips+'/:id',authenticate,async(req,res)=>{
   const data=await tripDetail(req.app.locals.db,req.actor,req.params.id,req.query);
@@ -249,8 +252,8 @@ operationsRoutes.get(trips+'/:id/diem/:stopId/chung-tu',authenticate,async(req,r
 for (const [path,action] of [['them-diem','stop'],['xep-thu-tu','move'],['bo-diem','remove'],['phan-xe','assign'],
   ['chot','ready'],['mo-lai','reopen'],['xac-nhan-thieu','trim'],['ban-giao','handoff']]) {
   operationsRoutes.post(trips+'/:id/'+path,authenticate,verifyCsrf,async(req,res)=>{
-    await changeTrip(req.app.locals.db,req.actor,req.params.id,action,req.body);
-    return res.redirect(303,'/quan-tri'+trips+'/'+req.params.id+'?saved=1');
+    const stopId=await changeTrip(req.app.locals.db,req.actor,req.params.id,action,req.body);
+    return res.redirect(303,'/quan-tri'+trips+'/'+req.params.id+'?saved=1'+(stopId?'#diem-'+stopId:''));
   });
 }
 operationsRoutes.get(returns,authenticate,async(req,res)=>{

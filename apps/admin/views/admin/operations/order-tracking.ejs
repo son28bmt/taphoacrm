@@ -1,0 +1,58 @@
+<% const operationRoot='/quan-tri/van-hanh';
+   const stockUrl=operationRoot+'/kho/don/'+order.id;
+   const tripUrl=operationRoot+'/chuyen?orderId='+order.id;
+   const prepaid=order.submissions[0]?.prepayment;
+   const settlementLabel={...settlementStatuses,WAITING_HANDOFF:'Chờ bàn giao chuyến',
+     WAITING_DELIVERY:'Chờ kết quả giao cả chuyến',WAITING_SETTLEMENT:'Chờ kế toán đối soát'}; %>
+<section class="panel stack" id="tien-do">
+  <h2>Tiến độ thực hiện đơn</h2>
+  <div class="admin-grid">
+    <section class="panel stack">
+      <h3>Kho xuất</h3>
+      <p><strong><%= tracking.warehouseState %></strong></p>
+      <% if (tracking.warehouse&&order.status==='APPROVED') { %>
+        <div><a class="button secondary" href="<%= stockUrl %>"><%= tracking.fullyIssued?'Xem phiếu xuất':'Giữ hàng, soạn và xuất kho' %></a></div>
+      <% } %>
+    </section>
+    <section class="panel stack">
+      <h3>Tuyến và giao hàng</h3>
+      <p><strong><%= tracking.deliveryState %></strong></p>
+      <% if (tracking.dispatcher&&order.status==='APPROVED'&&!tracking.fullyIssued) { %>
+        <% if (tracking.picked) { %><div><a class="button secondary" href="<%= tripUrl %>">Xếp chuyến cho đơn này</a></div><% }
+           else if (!tracking.stops.length) { %><p class="muted">Xếp chuyến sau khi kho lưu số lượng đã soạn.</p><% } %>
+      <% } %>
+      <% if (tracking.pendingReturn) { %><p class="muted">Có hàng chờ kho nhập hoàn.</p><% } %>
+    </section>
+  </div>
+  <% if (tracking.outsideTrip) { %>
+    <p class="notice">Đơn có phiếu xuất chưa gắn chuyến. Kiểm tra phiếu xuất với kho trước khi xếp phần còn lại.</p>
+  <% } %>
+  <section class="panel stack">
+    <h3>Tiền hàng</h3>
+    <% if (order.payment==='COD') { %>
+      <% if (tracking.confirmed) { %><p>Phải thu theo lượng giao <strong><%= formatVnd(tracking.expectedCod) %></strong> · Tài xế báo thu <strong><%= formatVnd(tracking.declaredCod) %></strong></p>
+      <% } else { %><p class="muted">Phải thu theo lượng giao sẽ có sau khi tài xế xác nhận kết quả.</p><% } %>
+      <p class="muted">Kế toán ghi nhận tiền thực nhận trong đối soát của từng chuyến.</p>
+    <% } else if (order.payment==='PREPAID') { %>
+      <p><%= prepaid?.reversedAt?'Khoản trả trước đã được xử lý lại':prepaid?'Kế toán đã xác nhận '+formatVnd(prepaid.amount):'Chưa có xác nhận tiền trả trước' %></p>
+    <% } else { %>
+      <p><% if (order.credit) { %>Đã thu <strong><%= formatVnd(order.credit.paid) %></strong> · Còn phải thu <strong><%= formatVnd(order.credit.receivable) %></strong> · <a class="inline-link" href="#cong-no">Xem công nợ</a>
+         <% } else { %>Chưa có khoản công nợ ghi nhận cho đơn này.<% } %></p>
+    <% } %>
+  </section>
+  <% if (tracking.stops.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Chuyến / Tuyến</th><th>Trạng thái giao</th><% if (order.payment==='COD') { %><th>Đối soát</th><% } %><th>Thao tác</th></tr></thead>
+      <tbody><% for (const stop of tracking.stops) { %><tr>
+        <td><strong><%= stop.routeName %></strong><br><small class="muted"><%= stop.day.toISOString().slice(0,10).split('-').reverse().join('/') %> · <%= tripShifts[stop.shift] %> · <%= stop.vehicle %></small></td>
+        <td><%= stop.outcome?deliveryOutcomes[stop.outcome]:stop.tripStatus==='HANDED_OFF'?'Đang giao':tripStatuses[stop.tripStatus] %></td>
+        <% if (order.payment==='COD') { %><td><%= settlementLabel[stop.settlement] %></td><% } %>
+        <td><div class="actions">
+          <% if (stop.canOpen) { %><a class="inline-link" href="<%= operationRoot %>/chuyen/<%= stop.tripId %>#diem-<%= stop.id %>">Mở chuyến</a><% } %>
+          <% if (tracking.warehouse&&stop.needsIssue&&order.status==='APPROVED') { %><a class="button secondary" href="<%= stockUrl %>?stopId=<%= stop.id %>#xuat-kho">Xuất theo chuyến</a><% } %>
+          <% if (order.payment==='COD'&&stop.canSettle&&stop.tripStatus==='HANDED_OFF') { %><a class="inline-link" href="<%= operationRoot %>/doi-soat/<%= stop.tripId %>">Mở đối soát</a><% } %>
+        </div></td>
+      </tr><% } %></tbody>
+    </table></div>
+  <% } %>
+</section>

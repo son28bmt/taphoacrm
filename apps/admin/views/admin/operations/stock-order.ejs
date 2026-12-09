@@ -5,7 +5,10 @@
    const anyHeld=order.lines.some(line=>line.heldQuantity.gt(0));
    const anyUnheld=order.lines.some(line=>unheld(line).gt(0));
    const anyPicked=order.issueLines.length>0; %>
-<p><a class="inline-link" href="<%= root %>?warehouseId=<%= order.warehouseId %>">Về tồn kho</a></p>
+<div class="actions">
+  <a class="inline-link" href="<%= root %>?warehouseId=<%= order.warehouseId %>">Về tồn kho</a>
+  <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="/quan-tri/van-hanh/don-ban/<%= order.id %>#tien-do">Về tiến độ đơn</a><% } %>
+</div>
 <section class="panel stack">
   <h2>Tiến độ đơn hàng</h2>
   <p><%= order.destination.name %> · <%= order.destination.address %></p>
@@ -19,11 +22,15 @@
     </tr><% } %></tbody>
   </table></div>
 </section>
+<% if (!order.selected&&order.lines.some(line=>line.pickedQuantity.gt(line.allocatedQuantity))) { %>
+  <p class="notice">Hàng giao theo tuyến cần xếp và chốt chuyến trước. Sau đó chọn chuyến để xuất theo xe.
+    <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="/quan-tri/van-hanh/chuyen?orderId=<%= order.id %>">Xếp chuyến cho đơn này</a>.<% } %></p>
+<% } %>
 <% if (order.stops.length) { %>
   <section class="panel stack">
     <h2>Chuyến đã chốt</h2>
     <div class="actions">
-      <% for (const stop of order.stops) { %><a class="button secondary" href="<%= base %>?stopId=<%= stop.id %>"><%= stop.trip.routeName %> · <%= stop.trip.vehicle.plate %></a><% } %>
+      <% for (const stop of order.stops) { %><a class="button secondary" href="<%= base %>?stopId=<%= stop.id %>#xuat-kho"><%= stop.trip.routeName %> · <%= stop.trip.vehicle.plate %></a><% } %>
       <% if (order.selected) { %><a class="inline-link" href="<%= base %>">Xem hàng chưa xếp chuyến</a><% } %>
     </div>
     <% if (order.selected) { %>
@@ -70,8 +77,9 @@
       </form>
     </details>
   </section><% } %>
-  <% if (anyPicked) { %><section class="panel stack">
-    <h2><%= order.selected?'Xuất theo chuyến '+order.selected.trip.routeName:'Xuất hàng chưa xếp chuyến' %></h2>
+  <% if (anyPicked) { %>
+    <% if (order.selected) { %><section class="panel stack" id="xuat-kho"><h2>Xuất theo chuyến <%= order.selected.trip.routeName %></h2>
+    <% } else { %><details class="panel task-panel"><summary>Xuất riêng ngoài chuyến</summary><% } %>
     <form class="stack" method="post" action="<%= base %>/xuat">
       <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= order.revision %>">
       <input type="hidden" name="requestKey" value="<%= requestKey %>">
@@ -84,7 +92,8 @@
       <% } %>
       <div><button type="submit">Xác nhận phiếu xuất</button></div>
     </form>
-  </section><% } %>
+    <% if (order.selected) { %></section><% } else { %></details><% } %>
+  <% } %>
 </div>
 <section class="panel stack">
   <h2>Phiếu xuất</h2>

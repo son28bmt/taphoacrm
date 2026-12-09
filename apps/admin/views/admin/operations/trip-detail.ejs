@@ -16,6 +16,7 @@
     <div class="actions">
       <% if (canEdit) { %><a class="button secondary" href="<%= base %>/in/bang-ke">In bảng kê hàng</a><% } %>
       <a class="button secondary" href="<%= base %>/in/diem-giao">In danh sách điểm giao</a>
+      <% if (data.canSettle) { %><a class="button secondary" href="/quan-tri/van-hanh/doi-soat/<%= trip.id %>">Đối soát chuyến</a><% } %>
     </div>
   <% } %>
   <% if (canEdit && trip.status!=='HANDED_OFF' && !issued) { %>
@@ -45,7 +46,7 @@
       <td><%= orderUnits[row.baseUnit] %></td><td class="numeric"><%= row.quantity %></td><td class="numeric"><%= row.issued %></td></tr><% } %></tbody>
   </table></div><% } else { %><p class="muted">Chưa có hàng xếp chuyến.</p><% } %>
 </section>
-<section class="panel stack">
+<section class="panel stack" id="xep-don">
   <h2>Điểm giao</h2>
   <% for (const stop of trip.stops) { %>
     <article class="panel stack" id="diem-<%= stop.id %>">
@@ -57,6 +58,9 @@
         <li><%= line.orderLine.skuCode %> · <%= line.orderLine.title %> · <%= line.issued %>/<%= line.quantity %> <%= orderUnits[line.orderLine.baseUnit] %> lên xe
           <% if (result) { %> · Giao <%= result.delivered %> · Chờ nhập hoàn <%= result.pendingReturn.minus(result.received) %><% } %>
         </li><% } %></ul>
+      <% if (data.canIssue&&stop.lines.some(line=>line.issued.lt(line.quantity))) { %>
+        <div><a class="button secondary" href="/quan-tri/van-hanh/kho/don/<%= stop.order.id %>?stopId=<%= stop.id %>#xuat-kho">Xuất kho cho điểm này</a></div>
+      <% } %>
       <% if (stop.result) { %>
         <p><strong><%= deliveryOutcomes[stop.result.outcome] %></strong> · <%= formatDate(stop.result.createdAt) %></p>
         <p>Tiền tài xế khai thu <strong><%= formatVnd(stop.result.declaredCod) %></strong></p>
@@ -132,23 +136,25 @@
   <% } %>
   <% if (canEdit && trip.status==='DRAFT') { %>
     <h3>Đơn đã soạn có thể xếp</h3>
-    <% if (suggestedZone) { %>
+    <% if (data.order) { %>
+      <p>Đang xếp đơn của <strong><%= data.order.customer.name %></strong> · <a class="inline-link" href="<%= root %>?orderId=<%= data.order.id %>">Chọn chuyến khác</a></p>
+    <% } else if (suggestedZone) { %>
       <p><%= allZones?'Tất cả khu vực':'Gợi ý theo khu vực '+suggestedZone.name %> ·
         <a class="inline-link" href="<%= base %><%= allZones?'':'?allZones=1' %>"><%= allZones?'Chỉ xem cùng khu vực':'Xem mọi khu vực' %></a></p>
     <% } %>
-    <% if (!candidates.length) { %><p class="muted">Chưa có hàng đã soạn còn trống tại kho này.</p><% } %>
+    <% if (!candidates.length) { %><p class="muted"><%= data.order?'Đơn chưa có hàng đã soạn để xếp hoặc đã có điểm giao trong chuyến này.':'Chưa có hàng đã soạn còn trống tại kho này.' %></p><% } %>
     <% for (const order of candidates) { const zone=order.deliveryPoint&&(order.deliveryPoint.zone??order.customer.zone); %>
-      <details><summary><%= order.destination.name %> · <%= order.destination.address %><%= zone?' · '+zone.name:'' %><%= order.retry?' · Giao lại từ '+order.retry.stop.trip.routeName:'' %></summary>
+      <details <%= data.order?'open':'' %>><summary><%= order.destination.name %> · <%= order.destination.address %><%= zone?' · '+zone.name:'' %><%= order.retry?' · Giao lại từ '+order.retry.stop.trip.routeName:'' %></summary>
         <form method="post" class="stack" action="<%= base %>/them-diem">
           <input type="hidden" name="_csrf" value="<%= csrf() %>"><input type="hidden" name="revision" value="<%= trip.revision %>">
           <input type="hidden" name="orderId" value="<%= order.id %>">
           <% if (order.retry) { %><input type="hidden" name="retryOfId" value="<%= order.retry.id %>"><% } %>
           <% for (const line of order.lines) { const free=line.free; if (free.gt(0)) { %>
             <label><%= line.skuCode %> · <%= line.title %> · <%= orderUnits[line.baseUnit] %> (còn <%= free %>)
-              <input type="number" name="qty_<%= line.id %>" min="0" max="<%= free %>" step="0.001" value="0">
+              <input type="number" name="qty_<%= line.id %>" min="0" max="<%= free %>" step="0.001" value="<%= data.order?free:0 %>">
             </label>
           <% }} %>
-          <div><button class="secondary" type="submit">Thêm điểm và số lượng</button></div>
+          <div><button class="secondary" type="submit"><%= data.order?'Thêm đơn vào chuyến':'Thêm điểm và số lượng' %></button></div>
         </form>
       </details>
     <% } %>

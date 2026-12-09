@@ -45,6 +45,7 @@
     <tfoot><tr><th colspan="5">Tổng cộng</th><td class="numeric"><strong><%= formatVnd(order.total) %></strong></td></tr></tfoot>
   </table></div>
 </section>
+<% if (tracking) { %><%- include('order-tracking') %><% } %>
 <% if (order.actions.edit) { %>
   <section class="panel stack" id="diem-giao">
     <h2>Điểm giao của đơn</h2>
