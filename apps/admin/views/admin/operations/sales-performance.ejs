@@ -10,6 +10,9 @@
 <section class="panel stack">
   <div class="section-head"><h2>Doanh thu trong kỳ</h2><strong><%= formatVnd(data.total) %></strong></div>
   <p class="muted">Tính theo số hàng khách thực nhận và các đơn bán tại điểm đã ghi nhận, sau chiết khấu.</p>
+  <% if (actor.roleCode==='ADMIN'&&data.rows.some(row=>row.missing)) { %>
+    <p class="notice"><a class="inline-link" href="/quan-tri/van-hanh/tai-chinh/gia-von?mode=missing&amp;from=<%= data.from %>&amp;to=<%= data.to %>">Bổ sung giá vốn cho kỳ này</a></p>
+  <% } %>
   <% if (data.rows.length) { %><div class="table-scroll"><table>
     <thead><tr><th>Sale</th><th class="numeric">Doanh thu</th><% if (!data.ownOnly) { %><th class="numeric">Giá vốn đã chốt</th><th class="numeric">Lợi nhuận gộp</th><% } %></tr></thead>
     <tbody><% for (const row of data.rows) { %><tr>

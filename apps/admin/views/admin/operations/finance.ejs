@@ -38,8 +38,9 @@
   <% } %>
 </div>
 <% if (summary.missing && mode!=='doanh-thu') { %>
-  <p class="notice">Có <%= summary.missing %> dòng đã giao thiếu giá vốn, tương ứng <strong><%= formatVnd(summary.missingRevenue) %></strong> doanh thu.
-    Lợi nhuận và lãi/lỗ của kỳ này đang chờ đủ giá vốn.</p>
+  <p class="notice">Có <%= summary.missing %> dòng bán thiếu giá vốn, tương ứng <strong><%= formatVnd(summary.missingRevenue) %></strong> doanh thu.
+    Lợi nhuận và lãi/lỗ của kỳ này đang chờ đủ giá vốn.
+    <% if (actor.roleCode==='ADMIN') { %><a class="inline-link" href="<%= costRoot %>?mode=missing&amp;<%= query %>">Bổ sung giá vốn cho kỳ này</a>.<% } %></p>
 <% } %>
 <% if (mode==='doanh-thu') { %><p class="muted">Doanh thu tính theo ngày xác nhận giao hàng, số lượng khách thực nhận và giá sau chiết khấu.</p>
 <% } else if (mode==='loi-nhuan') { %><p class="muted">Lợi nhuận gộp bằng doanh thu sau chiết khấu trừ giá vốn đã chốt.</p>

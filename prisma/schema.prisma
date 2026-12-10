@@ -1272,6 +1272,7 @@ model FieldSaleLine {
   unitPrice  Decimal @db.Decimal(16,0)
   discount   Decimal @db.Decimal(5,2)
   amount     Decimal @db.Decimal(16,0)
+  baseCost   Decimal? @db.Decimal(16,2)
 
   @@id([saleId,lotLineId])
   @@index([lotLineId])

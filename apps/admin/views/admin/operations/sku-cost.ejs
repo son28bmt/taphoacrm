@@ -1,26 +1,51 @@
 <%- include('../../partials/admin-header') %>
-<p class="muted">Nhập giá vốn chuẩn theo đơn vị cơ sở. Hệ thống lưu giá vốn khi xác nhận giao hàng.</p>
+<% const historical=data.mode==='missing';
+   const {from,to,branchId}=data.filter;
+   const periodQuery=new URLSearchParams({from,to,branchId}); %>
+<nav class="actions" aria-label="Loại giá vốn">
+  <a class="button <%= historical?'secondary':'' %>" href="<%= costRoot %>">Giá vốn chuẩn</a>
+  <a class="button <%= historical?'':'secondary' %>" href="<%= costRoot %>?mode=missing&amp;<%= periodQuery %>">Bổ sung giá vốn còn thiếu</a>
+</nav>
+<p class="muted"><%= historical
+  ?'Nhập giá vốn thực tế theo đơn vị cơ sở và kỳ của chứng từ. Chỉ những dòng chưa có giá vốn trong kỳ đã chọn được bổ sung.'
+  :'Nhập giá vốn theo đơn vị cơ sở để hệ thống dùng khi xác nhận giao hàng hoặc ghi nhận bán tại điểm.' %></p>
 <form class="panel filter" method="get">
+  <% if (historical) { %>
+    <input type="hidden" name="mode" value="missing">
+    <label>Từ ngày <input type="date" name="from" value="<%= from %>" required></label>
+    <label>Đến ngày <input type="date" name="to" value="<%= to %>" required></label>
+    <label>Chi nhánh <select name="branchId"><option value="">Tất cả</option>
+      <% for (const branch of data.branches) { %><option value="<%= branch.id %>" <%= branch.id===branchId?'selected':'' %>><%= branch.name %></option><% } %>
+    </select></label>
+  <% } %>
   <label>Tên hoặc SKU <input name="q" value="<%= data.q %>" maxlength="100"></label>
   <button type="submit">Tìm</button>
-  <a class="inline-link" href="/quan-tri/van-hanh/tai-chinh/loi-nhuan">Báo cáo lợi nhuận</a>
+  <a class="inline-link" href="/quan-tri/van-hanh/tai-chinh/loi-nhuan?<%= periodQuery %>">Báo cáo lợi nhuận</a>
 </form>
 <section class="panel stack">
   <% if (data.skus.length) { %><div class="table-scroll"><table>
-    <thead><tr><th>SKU</th><th>Tên hàng</th><th>Đơn vị cơ sở</th><th>Giá vốn chuẩn (đ)</th></tr></thead>
+    <thead><tr><th>SKU</th><th>Tên hàng</th><th>Đơn vị cơ sở</th>
+      <% if (historical) { %><th class="numeric">Dòng thiếu</th><% } %><th><%= historical?'Bổ sung giá vốn (đ)':'Giá vốn chuẩn (đ)' %></th></tr></thead>
     <tbody><% for (const sku of data.skus) { %><tr>
       <td><%= sku.code %></td><td><%= sku.name %><%= sku.active?'':' (đã ngừng)' %></td>
       <td><%= orderUnits[sku.baseUnit] %></td>
-      <td><form method="post" action="<%= costRoot %>/<%= sku.id %>" class="actions sku-cost-row">
+      <% if (historical) { %><td class="numeric"><%= data.missingCounts.get(sku.id) %></td><% } %>
+      <td><form method="post" action="<%= costRoot %>/<%= sku.id %><%= historical?'/bo-sung':'' %>" class="actions sku-cost-row">
         <input type="hidden" name="_csrf" value="<%= csrf() %>">
         <input type="hidden" name="q" value="<%= data.q %>">
         <input type="hidden" name="page" value="<%= data.page %>">
+        <% if (historical) { %>
+          <% for (const [field,value] of Object.entries({from,to,branchId})) { %><input type="hidden" name="<%= field %>" value="<%= value %>"><% } %>
+        <% } %>
         <input name="baseCost" inputmode="decimal" maxlength="17" pattern="[0-9]{1,14}([.,][0-9]{1,2})?"
-          aria-label="Giá vốn <%= sku.code %> (đồng)" placeholder="Chưa có" value="<%= sku.standardCost?.baseCost??'' %>">
-        <button class="secondary" type="submit">Lưu</button>
+          aria-label="Giá vốn <%= sku.code %> (đồng)" placeholder="<%= historical?'Giá vốn thực tế':'Chưa có' %>"
+          value="<%= historical?'':sku.standardCost?.baseCost??'' %>" <%= historical?'required':'' %>>
+        <% if (historical) { %><input name="note" aria-label="Căn cứ giá vốn <%= sku.code %>" placeholder="Mã phiếu nhập hoặc ghi chú"
+          maxlength="300" minlength="3" required><% } %>
+        <button class="secondary" type="submit"><%= historical?'Bổ sung':'Lưu' %></button>
       </form></td>
     </tr><% } %></tbody>
-  </table></div><% } else { %><p class="muted">Không có SKU phù hợp.</p><% } %>
+  </table></div><% } else { %><p class="muted"><%= historical?'Không có SKU thiếu giá vốn trong phạm vi đã lọc.':'Không có SKU phù hợp.' %></p><% } %>
   <%- include('/partials/pagination') %>
 </section>
 </main></div></div></body></html>

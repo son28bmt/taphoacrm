@@ -39,7 +39,7 @@ async function revenueInputs(db,scope,fieldScope,range) {
       confirmation:{select:{createdAt:true,stop:{select:{order:{select:{payment:true,owner:{select:{id:true,name:true}}}}}}}}
     }}),
     db.fieldSaleLine.findMany({where:{sale:{status:'POSTED',postedAt:range,handover:fieldScope}},
-      select:{quantity:true,amount:true,lotLine:{select:{factor:true,baseCost:true}},
+      select:{quantity:true,amount:true,baseCost:true,lotLine:{select:{factor:true}},
         sale:{select:{postedAt:true,handover:{select:{sale:{select:{id:true,name:true}}}}}}}})
   ]);
   return [
@@ -48,8 +48,8 @@ async function revenueInputs(db,scope,fieldScope,range) {
       cost:baseCost?.mul(delivered).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP),
       owner:confirmation.stop.order.owner,payment:confirmation.stop.order.payment,date:confirmation.createdAt
     })),
-    ...fieldSales.map(({quantity,amount,lotLine,sale})=>({revenue:amount,
-      cost:lotLine.baseCost?.mul(lotLine.factor).mul(quantity).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP),
+    ...fieldSales.map(({quantity,amount,baseCost,lotLine,sale})=>({revenue:amount,
+      cost:baseCost?.mul(lotLine.factor).mul(quantity).toDecimalPlaces(0,Prisma.Decimal.ROUND_HALF_UP),
       owner:sale.handover.sale,payment:'FIELD',date:sale.postedAt}))
   ];
 }
@@ -181,21 +181,59 @@ export async function voidExpense(db,actor,rawId,body) {
   });
 }
 
+function costPeriod(query) {
+  const {from:begin,to:end,branchId}=parse(z.object({from:optionalDay,to:optionalDay,branchId:branchInput}),query);
+  const to=end||todayInVietnam();
+  const from=begin||to.slice(0,8)+'01';
+  const range=dateRange(from,to);
+  if (+dateOnly(to)- +dateOnly(from)>365*86400000) throw new HttpError(400,'Chọn kỳ tối đa 366 ngày.');
+  return {from,to,branchId:branchId||'',range};
+}
+
+function missingCostFilters({range,branchId},skuId) {
+  return {
+    delivery:{baseCost:null,delivered:{gt:0},orderLine:{skuId},
+      confirmation:{createdAt:range,stop:{order:{branchId:branchId||undefined}}}},
+    field:{baseCost:null,lotLine:{skuId},sale:{status:'POSTED',postedAt:range,
+      handover:{warehouse:{branchId:branchId||undefined}}}}
+  };
+}
+
 export async function listSkuCosts(db,query) {
-  const {q}=parse(z.object({q:text(100).optional()}),query);
+  const {q,mode}=parse(z.object({q:text(100).optional(),mode:z.enum(['','missing']).default('')}),query);
+  const filter=costPeriod(query);
+  const missingCounts=new Map();
+  let branches=[];
+  if (mode==='missing') {
+    const where=missingCostFilters(filter);
+    const [deliveries,fieldSales,choices]=await Promise.all([
+      db.deliveryConfirmationLine.findMany({where:where.delivery,select:{orderLine:{select:{skuId:true}}}}),
+      db.fieldSaleLine.findMany({where:where.field,select:{lotLine:{select:{skuId:true}}}}),
+      db.branch.findMany({select:{id:true,name:true},orderBy:{name:'asc'}})
+    ]);
+    branches=choices;
+    for (const id of [...deliveries.map(row=>row.orderLine.skuId),...fieldSales.map(row=>row.lotLine.skuId)]) {
+      missingCounts.set(id,(missingCounts.get(id)||0)+1);
+    }
+  }
   const {page,skip,take}=pagination(query);
-  const skus=await db.inventorySku.findMany({where:q?{OR:[{code:{contains:q}},{name:{contains:q}}]}:undefined,
+  const skus=await db.inventorySku.findMany({where:{...(q?{OR:[{code:{contains:q}},{name:{contains:q}}]}:{}),
+    ...(mode==='missing'?{id:{in:[...missingCounts.keys()]}}:{})},
     select:{id:true,code:true,name:true,baseUnit:true,active:true,standardCost:{select:{baseCost:true}}},
     orderBy:[{code:'asc'},{id:'asc'}],skip,take});
-  return {q:q||'',page,hasNext:skus.length>pageSize,skus:skus.slice(0,pageSize)};
+  return {q:q||'',mode,filter,branches,missingCounts,page,hasNext:skus.length>pageSize,skus:skus.slice(0,pageSize)};
+}
+
+function parseBaseCost(value) {
+  const input=parse(text(18),value).replace(',','.');
+  if (input&&!/^\d{1,14}(\.\d{1,2})?$/.test(input)) throw new HttpError(400,'Giá vốn phải là số không âm, tối đa 2 số lẻ.');
+  return input?new Prisma.Decimal(input):null;
 }
 
 export async function saveSkuCost(db,actor,rawId,value) {
   if (actor.roleCode!=='ADMIN') throw forbidden();
   const id=parse(uuid,rawId);
-  const input=parse(text(18),value).replace(',','.');
-  if (input&&!/^\d{1,14}(\.\d{1,2})?$/.test(input)) throw new HttpError(400,'Giá vốn phải là số không âm, tối đa 2 số lẻ.');
-  const baseCost=input?new Prisma.Decimal(input):null;
+  const baseCost=parseBaseCost(value);
   await db.$transaction(async tx=>{
     if (!await tx.inventorySku.findUnique({where:{id},select:{id:true}})) throw missing();
     const previous=await tx.skuStandardCost.findUnique({where:{skuId:id}});
@@ -203,4 +241,23 @@ export async function saveSkuCost(db,actor,rawId,value) {
     else await tx.skuStandardCost.deleteMany({where:{skuId:id}});
     await audit(tx,actor,'NPP_SKU_STANDARD_COST',id,{before:previous?.baseCost.toString()??null,after:baseCost?.toString()??null});
   });
+}
+
+export async function fillMissingSkuCost(db,actor,rawId,body) {
+  if (actor.roleCode!=='ADMIN') throw forbidden();
+  const id=parse(uuid,rawId);
+  const baseCost=parseBaseCost(body.baseCost);
+  const note=parse(text(300,3),body.note);
+  if (baseCost===null) throw new HttpError(400,'Nhập giá vốn thực tế của kỳ đã chọn.');
+  const {from,to,branchId,range}=costPeriod(body);
+  const where=missingCostFilters({range,branchId},id);
+  return db.$transaction(async tx=>{
+    if (!await tx.inventorySku.count({where:{id}})) throw missing();
+    const delivery=await tx.deliveryConfirmationLine.updateMany({where:where.delivery,data:{baseCost}});
+    const field=await tx.fieldSaleLine.updateMany({where:where.field,data:{baseCost}});
+    if (delivery.count||field.count) await audit(tx,actor,'NPP_SKU_HISTORICAL_COST',id,{
+      from,to,branchId,baseCost:baseCost.toString(),note,deliveries:delivery.count,fieldSales:field.count
+    });
+    return delivery.count+field.count;
+  },{isolationLevel:'ReadCommitted'});
 }

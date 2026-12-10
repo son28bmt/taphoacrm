@@ -95,4 +95,18 @@ test('Sale được giao tuyến, bán trong tồn và đối soát tiền hàng
   await stranger.get(report).expect(200).expect(({text})=>assert.doesNotMatch(text,/690\.000 đ/));
   await finance.get(report).expect(200,/490\.000 đ/);
   await finance.get('/quan-tri/van-hanh/tai-chinh/doanh-thu').expect(200,/690\.000 đ/);
+  const adminBrowser=await client(admin);
+  await db.fieldSaleLine.updateMany({where:{saleId:exceptionId},data:{baseCost:null}});
+  await finance.get(report).expect(200,/Chưa đủ giá vốn/);
+  const costs='/quan-tri/van-hanh/tai-chinh/gia-von';
+  const correction={from:today,to:today,branchId:branch.id,baseCost:'2500',note:'Giá nhập đã đối chiếu'};
+  await adminBrowser.get(report).expect(200,/Bổ sung giá vốn cho kỳ này/);
+  await adminBrowser.get(costs+'?mode=missing&from='+today+'&to='+today).expect(200,/Mì thùng/);
+  await finance.post(costs+'/'+sku.id+'/bo-sung',correction).expect(403);
+  await adminBrowser.post(costs+'/'+sku.id+'/bo-sung',{...correction,baseCost:''}).expect(400);
+  await adminBrowser.post(costs+'/'+sku.id+'/bo-sung',correction).expect(303);
+  await adminBrowser.post(costs+'/'+sku.id+'/bo-sung',{...correction,baseCost:'7000'}).expect(303);
+  await finance.get(report).expect(200,/480\.000 đ/);
+  assert.equal((await db.fieldSaleLine.findFirstOrThrow({where:{saleId:exceptionId}})).baseCost.toString(),'2500');
+  assert.equal((await db.skuStandardCost.findUniqueOrThrow({where:{skuId:sku.id}})).baseCost.toString(),'2000');
 });

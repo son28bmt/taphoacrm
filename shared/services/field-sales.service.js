@@ -243,13 +243,14 @@ export async function recordFieldSale(db,actor,rawId,body) {
       const amount=calculateSalesAmount(line.quantity,line.unitPrice,line.discount);
       if (amount.lt(lot.floorPrice.mul(line.quantity))||line.discount.gt(threshold)) review=true;
       await tx.saleHandoverLine.update({where:{id:lot.id},data:{available:{decrement:line.quantity}}});
-      items.push({...line,amount});
+      items.push({...line,amount,baseCost:lot.baseCost??lot.sku.standardCost?.baseCost??null});
     }
     const total=items.reduce((sum,line)=>sum.plus(line.amount),zero);
     if (!total.gt(0)) throw new HttpError(400,'Tổng tiền bán phải lớn hơn 0.');
     if (!review&&reference.length<2) throw new HttpError(400,'Nhập tham chiếu thu tiền để ghi nhận đơn bán.');
     const sale=await tx.fieldSale.create({data:{requestKey,fingerprint,handoverId:id,customerName,reference,total,
-      status:review?'PENDING_PRICE':'POSTED',postedAt:review?null:new Date(),lines:{create:items}}});
+      status:review?'PENDING_PRICE':'POSTED',postedAt:review?null:new Date(),
+      lines:{create:review?items.map(line=>({...line,baseCost:null})):items}}});
     await audit(tx,actor,'FIELD_SALE_CREATE',sale.id,{handoverId:id,status:sale.status,total:total.toString()});
     return sale;
   },transaction).catch(error=>{
@@ -291,6 +292,13 @@ export async function completeFieldSale(db,actor,rawId,rawSale,body) {
     const changed=await tx.fieldSale.updateMany({where:{id:saleId,handoverId:id,status:'APPROVED_PRICE'},
       data:{reference,status:'POSTED',postedAt:new Date()}});
     if (!changed.count) throw new HttpError(409,'Đơn chưa được duyệt giá hoặc đã ghi nhận.');
+    const lines=await tx.fieldSaleLine.findMany({where:{saleId},select:{lotLineId:true}});
+    const lotLines=new Map(row.lines.map(line=>[line.id,line]));
+    for (const {lotLineId} of lines) {
+      const lot=lotLines.get(lotLineId);
+      const baseCost=lot.baseCost??lot.sku.standardCost?.baseCost??null;
+      await tx.fieldSaleLine.updateMany({where:{saleId,lotLineId,baseCost:null},data:{baseCost}});
+    }
     await audit(tx,actor,'FIELD_SALE_COMPLETE',saleId,{handoverId:id,reference});
   },transaction);
 }

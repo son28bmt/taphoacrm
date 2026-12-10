@@ -1,4 +1,4 @@
-import { expenseCategories,financialReport,financialReports,listSkuCosts,recordExpense,saveSkuCost,voidExpense } from '../../../../shared/services/financial-reports.service.js';
+import { expenseCategories,fillMissingSkuCost,financialReport,financialReports,listSkuCosts,recordExpense,saveSkuCost,voidExpense } from '../../../../shared/services/financial-reports.service.js';
 import { todayInVietnam } from '../../../../shared/utils/dates.js';
 import { missing } from '../../../../shared/utils/http-error.js';
 import { links } from '../../../../shared/utils/pagination.js';
@@ -42,5 +42,14 @@ export async function updateSkuCost(req,res) {
   await saveSkuCost(req.app.locals.db,req.actor,req.params.id,req.body.baseCost);
   const query=new URLSearchParams({saved:'1'});
   for (const key of ['q','page']) if (typeof req.body[key]==='string') query.set(key,req.body[key]);
+  return res.redirect(303,costRoot+'?'+query);
+}
+
+export async function updateHistoricalSkuCost(req,res) {
+  await fillMissingSkuCost(req.app.locals.db,req.actor,req.params.id,req.body);
+  const query=new URLSearchParams({saved:'1',mode:'missing'});
+  for (const key of ['q','from','to','branchId']) {
+    if (typeof req.body[key]==='string'&&req.body[key]) query.set(key,req.body[key]);
+  }
   return res.redirect(303,costRoot+'?'+query);
 }

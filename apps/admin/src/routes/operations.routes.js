@@ -17,7 +17,7 @@ import { uploadDeliveryEvidence } from '../../../../shared/middleware/upload.js'
 import { getReturn,listReturns,receiveReturn } from '../../../../shared/services/returns.service.js';
 import { getSettlement,listSettlements,resolveSettlement,settlementStatuses,settleTrip } from '../../../../shared/services/settlement.service.js';
 import { operationsReport,settlementWorkbook } from '../../../../shared/services/operations-reports.service.js';
-import { addExpense,cancelExpense,financePage,skuCosts,updateSkuCost } from '../controllers/finance.controller.js';
+import { addExpense,cancelExpense,financePage,skuCosts,updateHistoricalSkuCost,updateSkuCost } from '../controllers/finance.controller.js';
 import { listCustomers } from '../../../../shared/services/customers.service.js';
 import { forbidden } from '../../../../shared/utils/http-error.js';
 import { worksheets } from '../controllers/stock-worksheets.controller.js';
@@ -53,6 +53,7 @@ const reports='/van-hanh/bao-cao';
 const finance='/van-hanh/tai-chinh';
 operationsRoutes.get(finance+'/gia-von',authenticate,adminOnly,skuCosts);
 operationsRoutes.post(finance+'/gia-von/:id',authenticate,adminOnly,verifyCsrf,updateSkuCost);
+operationsRoutes.post(finance+'/gia-von/:id/bo-sung',authenticate,adminOnly,verifyCsrf,updateHistoricalSkuCost);
 operationsRoutes.post(finance+'/chi-phi',authenticate,verifyCsrf,addExpense);
 operationsRoutes.post(finance+'/chi-phi/:id/huy',authenticate,verifyCsrf,cancelExpense);
 operationsRoutes.get(finance+'/:mode',authenticate,financePage);

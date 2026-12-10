@@ -562,6 +562,13 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const result=await db.deliveryConfirmation.findUniqueOrThrow({where:{stopId:firstStop.id},include:{lines:true}});
   assert.equal(result.lines[0].pendingReturn.toString(),'2');
   assert.equal(result.declaredCod.toString(),'40000');
+  const reportDay=todayInVietnam(result.createdAt);
+  await db.deliveryConfirmationLine.updateMany({where:{confirmationId:result.id},data:{baseCost:null}});
+  await sys.get(finance+'/loi-nhuan').expect(200,/Bổ sung giá vốn cho kỳ này/);
+  await sys.post(finance+'/gia-von/'+skuB.id+'/bo-sung').type('form').send({
+    _csrf:sysToken,from:reportDay,to:reportDay,branchId:branch.id,baseCost:'8000',note:'Phiếu nhập của chuyến giao'
+  }).expect(303);
+  assert.equal((await db.deliveryConfirmationLine.findFirstOrThrow({where:{confirmationId:result.id}})).baseCost.toString(),'8000');
   const evidencePath='/quan-tri/van-hanh/chuyen/'+trip.id+'/diem/'+firstStop.id+'/chung-tu';
   await firstDriver.get(evidencePath).expect(404);
   await stock.get(evidencePath).expect(403);
