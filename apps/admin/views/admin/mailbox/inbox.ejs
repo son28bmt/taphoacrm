@@ -1,0 +1,35 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head">
+  <h1>Hộp thư đến</h1>
+  <% if (webmailUrl) { %><div class="actions">
+    <a class="button secondary" href="<%= path %>?page=<%= pager.page %>">Làm mới</a>
+    <a class="button secondary" href="<%= webmailUrl %>" target="_blank" rel="noopener noreferrer">Mở webmail</a>
+  </div><% } %>
+</div>
+<section class="panel stack">
+  <dl class="facts">
+    <dt>Hộp thư nhận</dt><dd class="wrap-anywhere"><%= mailbox || 'Chưa kết nối' %></dd>
+    <dt>Email gửi của CRM</dt><dd class="wrap-anywhere"><%= sender || 'Chưa cấu hình SMTP' %></dd>
+  </dl>
+  <% if (!webmailUrl) { %>
+    <p class="muted">Điền MAILBOX_ORIGIN, MAILBOX_USER và MAILBOX_PASSWORD trong .env trên VPS để kết nối hộp thư.</p>
+  <% } else if (connectionError) { %>
+    <p class="notice" role="alert"><%= connectionError %></p>
+  <% } else if (messages.length) { %>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Người gửi</th><th>Tiêu đề</th><th>Nhận lúc</th></tr></thead>
+      <tbody><% for (const message of messages) { %>
+        <tr>
+          <td class="wrap-anywhere"><%= (message.from||[]).map(sender=>sender.name||sender.email).join(', ') || '—' %></td>
+          <td class="wrap-anywhere">
+            <a class="inline-link" href="<%= path %>/<%= encodeURIComponent(message.id) %>"><%= message.subject || '(Không có tiêu đề)' %></a>
+            <% if (!message.keywords?.['$seen'] || message.hasAttachment) { %><div class="muted"><%= [!message.keywords?.['$seen']?'Chưa đọc':'',message.hasAttachment?'Có tệp đính kèm':''].filter(Boolean).join(' · ') %></div><% } %>
+          </td>
+          <td><%= formatDate(message.receivedAt) %></td>
+        </tr>
+      <% } %></tbody>
+    </table></div>
+  <% } else { %><p class="muted">Trang này chưa có thư.</p><% } %>
+  <%- include('/partials/pagination') %>
+</section>
+</main></div></div></body></html>

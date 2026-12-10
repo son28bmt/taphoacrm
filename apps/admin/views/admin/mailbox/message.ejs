@@ -1,0 +1,21 @@
+<%- include('../../partials/admin-header',{customPageHead:true}) %>
+<div class="section-head">
+  <h1 class="wrap-anywhere"><%= message.subject || '(Không có tiêu đề)' %></h1>
+  <div class="actions">
+    <a class="button secondary" href="<%= path %>">Về hộp thư</a>
+    <a class="button secondary" href="<%= webmailUrl %>" target="_blank" rel="noopener noreferrer">Mở webmail</a>
+  </div>
+</div>
+<% const addresses=list=>(list||[]).map(entry=>[entry.name,entry.email].filter(Boolean).join(' · ')).join(', ') || '—'; %>
+<section class="panel stack">
+  <dl class="facts">
+    <dt>Người gửi</dt><dd class="wrap-anywhere"><%= addresses(message.from) %></dd>
+    <dt>Người nhận</dt><dd class="wrap-anywhere"><%= addresses(message.to) %></dd>
+    <dt>Nhận lúc</dt><dd><%= formatDate(message.receivedAt) %></dd>
+  </dl>
+  <% if (message.text || message.preview) { %><p class="prose wrap-anywhere"><%= message.text || message.preview %></p><% } %>
+  <% if (message.hasAttachment || message.truncated || !message.text) { %>
+    <p class="muted">Mở webmail để xem thư đầy đủ<%= message.hasAttachment?' và tải tệp đính kèm':'' %>.</p>
+  <% } %>
+</section>
+</main></div></div></body></html>

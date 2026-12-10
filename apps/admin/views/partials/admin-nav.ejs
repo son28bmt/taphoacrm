@@ -7,6 +7,7 @@
   <nav class="admin-menu" aria-label="Điều hướng quản trị">
     <a href="/quan-tri">Tổng quan</a>
     <a href="/quan-tri/viec-can-xu-ly" class="nav-work-home">Việc cần xử lý <span class="work-count" data-work-count="total" hidden></span></a>
+    <% if (isAdmin) { %><a href="/quan-tri/hop-thu">Hộp thư</a><% } %>
     <details class="nav-group" open>
       <summary>Bán hàng</summary>
       <div class="nav-children">

@@ -26,6 +26,9 @@ const schema=z.object({
   SMTP_USER:z.string().default(''),
   SMTP_PASSWORD:z.string().default(''),
   SMTP_FROM:z.string().default(''),
+  MAILBOX_ORIGIN:z.union([origin.refine(url=>url.protocol==='https:'),z.literal('')]).default(''),
+  MAILBOX_USER:z.string().trim().default(''),
+  MAILBOX_PASSWORD:z.string().default(''),
   TURNSTILE_SITE_KEY:z.string().trim().default(''),
   TURNSTILE_SECRET_KEY:z.string().trim().default('')
 });
@@ -54,6 +57,10 @@ export function loadConfig(kind,env=process.env) {
   }
   if (config.SMTP_HOST && !z.string().email().safeParse(config.SMTP_FROM).success) {
     throw new Error('Cấu hình SMTP_FROM phải là địa chỉ email hợp lệ.');
+  }
+  if (kind==='admin' && (config.MAILBOX_ORIGIN||config.MAILBOX_USER||config.MAILBOX_PASSWORD) &&
+      (!config.MAILBOX_ORIGIN||!z.string().email().safeParse(config.MAILBOX_USER).success||!config.MAILBOX_PASSWORD)) {
+    throw new Error('Cần cấu hình MAILBOX_ORIGIN, MAILBOX_USER và MAILBOX_PASSWORD để mở hộp thư.');
   }
   if (Boolean(config.TURNSTILE_SITE_KEY)!==Boolean(config.TURNSTILE_SECRET_KEY)) {
     throw new Error('Cần cấu hình cả TURNSTILE_SITE_KEY và TURNSTILE_SECRET_KEY.');

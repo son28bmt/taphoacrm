@@ -37,3 +37,21 @@ Tạo hai **Default Project** trong **Website → Node.js Project**, cùng trỏ
 ## Bật xác nhận Cloudflare Turnstile
 
 Trong Cloudflare, tạo widget Turnstile loại **Managed** cho hostname đang đặt trong `CLIENT_ORIGIN`. Điền Site Key và Secret Key vào `TURNSTILE_SITE_KEY` và `TURNSTILE_SECRET_KEY` trong `.env` trên VPS. Nạp lại Website sau khi cập nhật mã nguồn, rồi gửi thử từ trang Liên hệ. Nếu hai biến để trống, biểu mẫu dùng các kiểm tra sẵn có. [Tạo widget Turnstile](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)
+
+## Email tên miền OxMail
+
+Sau khi trỏ DNS và tạo hộp thư, mở **Cài đặt → Kết nối thiết bị** trong OxMail để kiểm tra SMTP và JMAP. Tạo mật khẩu ứng dụng cho CRM rồi điền các giá trị trong `.env` trên VPS. Dùng địa chỉ hộp thư thực tế thay cho địa chỉ mẫu. [Thông số OxMail](https://developers.inet.vn/docs/oxmail/ket-noi-ung-dung-thu)
+
+```dotenv
+SMTP_HOST=mail.taphoa.io.vn
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=baogia@taphoa.io.vn
+SMTP_PASSWORD=mat_khau_ung_dung_smtp
+SMTP_FROM=baogia@taphoa.io.vn
+MAILBOX_ORIGIN=https://mail.taphoa.io.vn
+MAILBOX_USER=baogia@taphoa.io.vn
+MAILBOX_PASSWORD=mat_khau_ung_dung_jmap
+```
+
+Chạy `npm run mail:check -- client <email-nhận-thử>` và `npm run mail:check -- admin <email-nhận-thử>` trong thư mục bản chạy để thử gửi. Nạp lại cả hai ứng dụng để áp dụng cấu hình. Để nhận thông báo nội bộ tại hộp thư mới, đặt **Email nhận yêu cầu** trong **Cấu hình website**. Vào **Hộp thư** bằng tài khoản Admin để xem thư đến. Mở webmail để trả lời, xem thư định dạng đầy đủ hoặc tải tệp đính kèm.

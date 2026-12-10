@@ -76,6 +76,69 @@ test('migrate trống, khởi tạo Admin thủ công, CSRF, phiên, khóa tài 
   await a.get('/api/v1/session').expect(401);
 });
 
+test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>{
+  const mailboxUrl='https://mail.example.test';
+  const mailbox='baogia@example.test';
+  const password='mailbox-test-secret';
+  const {db,agent,adminGuest}=await testApp(t,null,{},{
+    MAILBOX_ORIGIN:mailboxUrl,MAILBOX_USER:mailbox,MAILBOX_PASSWORD:password,
+    SMTP_HOST:'mail.example.test',SMTP_FROM:mailbox
+  });
+  const title='<script>unsafe()</script>';
+  const sample={id:'mail-1',from:[{name:'Khách kiểm thử',email:'buyer@example.test'}],
+    subject:title,receivedAt:'2026-12-10T02:00:00Z',keywords:{},hasAttachment:true};
+  let foreignRedirect=false;
+  const fetchMock=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    assert.equal(url.origin,mailboxUrl);
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.headers.authorization,'Basic '+Buffer.from(mailbox+':'+password).toString('base64'));
+    if (url.pathname==='/.well-known/jmap') {
+      return new Response(null,{status:307,headers:{location:foreignRedirect?'https://other.example.test/session':'/jmap/session'}});
+    }
+    if (url.pathname==='/jmap/session') {
+      return Response.json({apiUrl:'/jmap',primaryAccounts:{'urn:ietf:params:jmap:mail':'account-1'}});
+    }
+    assert.equal(url.pathname,'/jmap');
+    const {methodCalls}=JSON.parse(options.body);
+    return Response.json({methodResponses:methodCalls.map(([method,args,tag])=>{
+      if (tag==='folders') return [method,{list:[{id:'inbox-1',role:'inbox'}]},tag];
+      if (tag==='query') {
+        assert.equal(args.filter.inMailbox,'inbox-1');
+        assert.equal(args.position,25);
+        return [method,{ids:[sample.id],total:26},tag];
+      }
+      if (tag==='results') return [method,{list:[sample]},tag];
+      assert.equal(tag,'message');
+      assert.equal(args.fetchTextBodyValues,true);
+      return [method,{list:[{...sample,mailboxIds:{[args.ids[0]===sample.id?'inbox-1':'other-folder']:true},
+        textBody:[{partId:'1',type:'text/plain'}],bodyValues:{1:{value:'Nội dung <img src=x>',isTruncated:false}}}]},tag];
+    })});
+  });
+  const path='/quan-tri/hop-thu';
+  await adminGuest().get(path).expect(303);
+  const admin=await account(db);
+  const root=agent();
+  const sale=agent();
+  await login(root,admin);
+  await login(sale,await account(db,'SALE',admin));
+  await sale.get(path).expect(403);
+  await sale.get(path+'/mail-1').expect(403);
+  assert.equal(fetchMock.mock.callCount(),0);
+  const inbox=await root.get(path+'?page=2').expect(200);
+  assert.ok(inbox.text.includes('href="'+path+'/mail-1"'));
+  assert.match(inbox.text,/Trang trước/);
+  assert.ok(!inbox.text.includes(password));
+  assert.ok(!inbox.text.includes(title));
+  const message=await root.get(path+'/mail-1').expect(200);
+  assert.match(message.text,/Nội dung &lt;img src=x&gt;/);
+  assert.match(message.text,/tải tệp đính kèm/);
+  await root.get(path+'/other-mail').expect(404);
+  foreignRedirect=true;
+  const before=fetchMock.mock.callCount();
+  await root.get(path).expect(502);
+  assert.equal(fetchMock.mock.callCount(),before+1);
+});
+
 test('ứng dụng, tài nguyên và phiên client/admin tách riêng',async t=>{
   const {db,guest,clientAgent,adminGuest,agent}=await testApp(t);
   const client=clientAgent();
