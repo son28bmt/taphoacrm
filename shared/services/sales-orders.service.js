@@ -219,7 +219,7 @@ export async function amendSalesOrder(db,actor,rawId,body) {
 async function sourceRequest(db,actor,id,includeItems=false) {
   const request=await db.request.findFirst({where:{id,ownerId:actor.roleCode==='ADMIN'?undefined:actor.id,
     OR:[{kind:'QUOTE',status:{in:orderSourceStatuses}},{salesOrder:{isNot:null}}]},select:{id:true,customerId:true,revision:true,status:true,lossReason:true,
-    customer:{select:buyerFields},salesOrder:{select:{id:true}},
+    contactEmail:true,customer:{select:buyerFields},salesOrder:{select:{id:true}},
     quotes:{select:{id:true,version:true,total:true,createdAt:true,items:includeItems},orderBy:{version:'desc'}}}});
   if (!request) throw missing();
   return request;
@@ -413,6 +413,9 @@ export async function createOrderFromQuote(db,actor,rawSource,body) {
       if (!locked.count) throw new HttpError(409,'Yêu cầu vừa thay đổi. Hãy tải lại trang.');
       const order=await tx.salesOrder.create({data:{...data,sourceId,customerId:source.customerId,branchId:grant.branchId,ownerId:actor.id,
         destination,total:quote.total,prepaidDeclared,lines:{create:lines}}});
+      if (source.contactEmail) await tx.notificationLog.create({data:{
+        requestId:sourceId,orderId:order.id,kind:'QUOTE_FINALIZED',recipient:source.contactEmail
+      }});
       if (source.status!=='WON') await tx.requestHistory.create({data:{requestId:sourceId,actorId:actor.id,actorName:actor.name,
         action:'STATUS',before:{status:source.status,lossReason:source.lossReason},after:{status:'WON',lossReason:null}}});
       await audit(tx,actor,'NPP_ORDER_DRAFT',order.id,{actingRole:'SALES',sourceId,quoteId:data.quoteId,branchId:grant.branchId});
@@ -467,6 +470,7 @@ export async function getSalesOrder(db,actor,rawId) {
   const grants=await orderGrants(db,actor,orderReaderRoles);
   const row=await db.salesOrder.findFirst({where:{id,...visibleOrders(actor,grants)},include:{branch:true,
     warehouse:true,team:true,quote:{select:{version:true}},customer:{select:{name:true,phone:true}},lines:{orderBy:{position:'asc'}},
+    notifications:{where:{kind:'QUOTE_FINALIZED'},select:{recipient:true,status:true,error:true}},
     submissions:{orderBy:{version:'desc'},select:{id:true,version:true,status:true,submittedAt:true,decidedAt:true,reason:true,
       submittedById:true,submittedBy:{select:{name:true}},decidedBy:{select:{name:true}},
       priceReview:{include:{decidedBy:{select:{name:true}}}},
@@ -501,7 +505,7 @@ export async function getSalesOrder(db,actor,rawId) {
   const refundPending=paid&&row.status==='REFUND_PENDING';
   const refundAccountant=refundPending&&payment.refundRequestedById!==actor.id&&!ownSubmission&&
     applicable.some(grant=>grant.role==='ACCOUNTANT');
-  return {...row,credit,refundDelivery,deliveryPoints,actions:{edit:mutable,submit:mutable&&hasDestination(row)&&(row.payment==='COD'||
+  return {...row,notifications:canEdit?row.notifications:undefined,credit,refundDelivery,deliveryPoints,actions:{edit:mutable,submit:mutable&&hasDestination(row)&&(row.payment==='COD'||
     (row.total.gt(0)&&((prepaid&&row.branch.allowPrepaid)||credit?.limit.gt(0)))),
     review:review&&!needsPrice&&!requiresSeparateStaff(actor,pricing?.decidedById)&&
       (!prepaid||(paid&&!requiresSeparateStaff(actor,payment.accountantId))),returnOrder:review&&!paid,

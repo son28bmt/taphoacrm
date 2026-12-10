@@ -72,7 +72,15 @@ test('cấu hình S3 cho thư viện ảnh và giữ quyền hiển thị khi đ
 });
 
 test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',async t=>{
-  const {db,agent,guest,clientAgent}=await testApp(t,async message=>({accepted:[message.to]}));
+  let rejectQuote=true;
+  const quoteEmails=[];
+  const {db,agent,guest,clientAgent}=await testApp(t,async message=>{
+    if (message.attachments?.length) {
+      quoteEmails.push(message);
+      if (rejectQuote) return {accepted:[]};
+    }
+    return {accepted:[message.to]};
+  });
   for (const path of ['/','/gioi-thieu','/san-pham','/dich-vu','/du-an','/tin-tuc','/tuyen-dung','/doi-tac','/lien-he','/bao-mat']) {
     await guest().get(path).expect(200);
   }
@@ -184,7 +192,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await db.content.deleteMany({where:{slug:{startsWith:'quote-browse-'}}});
   const quoteFields=Object.fromEntries(['_csrf','submissionKey','source','interestId','policy','kind'].map(key=>[key,field(quote,key)]));
   const sendQuote=items=>visitor.post('/gui-yeu-cau').type('form').send({...quoteFields,name:'Khách kiểm thử',phone:'0912345678',
-    message:'',quoteItems:JSON.stringify(items),consent:'1'});
+    email:'buyer@example.test',message:'',quoteItems:JSON.stringify(items),consent:'1'});
   const items=[{productId:id,quantity:2,unit:'THUNG'},{productId:second.id,quantity:3,unit:'THUNG'}];
   await sendQuote([{...items[0],quantity:1}]).expect(400);
   await sendQuote([{...items[0],unit:'LOC'}]).expect(400);
@@ -195,7 +203,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   assert.equal(request.interestId,id);
   assert.equal(request.interestCode,'OS-123');
   assert.deepEqual(request.items.map(({sku,quantity,unit})=>[sku,quantity,unit]),[['OS-123',2,'THUNG'],['OS-200',3,'THUNG']]);
-  const notice=await until(()=>db.notificationLog.findFirst({where:{requestId:request.id}}),job=>job?.status==='SENT');
+  const notice=await until(()=>db.notificationLog.findFirst({where:{requestId:request.id,kind:'INTAKE'}}),job=>job?.status==='SENT');
   assert.equal(notice.recipient,'sale@example.test');
   await submit('noi-dung/'+id,{...fields,status:'PUBLISHED',code:'OS-456'}).expect(303);
   assert.match((await root.get('/quan-tri/yeu-cau/'+request.id).expect(200)).text,/OS-123/);
@@ -221,6 +229,28 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   const saleCsrf=await login(sale,await account(db,'SALE',admin));
   await sale.post('/api/v1/media').set('X-CSRF-Token',saleCsrf).attach('image',pixel,'forbidden.png').expect(403);
   await sale.get(pdfPath).expect(404);
+  const sendPath=base+'/1/gui-email';
+  await sale.post('/quan-tri/'+sendPath).type('form').send({_csrf:saleCsrf}).expect(404);
+  await root.get('/quan-tri/'+base+'/1').expect(200,/Gửi báo giá qua email/);
+  assert.equal(quoteEmails.length,0);
+  await submit(sendPath,{}).expect(303);
+  await root.get('/quan-tri/'+base+'/1').expect(200,/Gửi lại báo giá/);
+  assert.equal((await db.request.findUniqueOrThrow({where:{id:request.id}})).status,'NEW');
+  rejectQuote=false;
+  await Promise.all([submit(sendPath,{}).expect(303),submit(sendPath,{}).expect(303)]);
+  await root.get('/quan-tri/'+base+'/1').expect(200,/Đã gửi báo giá đến/);
+  assert.equal((await db.request.findUniqueOrThrow({where:{id:request.id}})).status,'QUOTED');
+  const sentQuote=await db.notificationLog.findUniqueOrThrow({where:{quoteId:versions[0].id}});
+  assert.equal(sentQuote.attempts,2);
+  assert.equal(await db.requestHistory.count({where:{requestId:request.id,action:'QUOTE_EMAIL'}}),1);
+  assert.equal(quoteEmails.length,2);
+  const mail=quoteEmails[1];
+  assert.equal(mail.to,'buyer@example.test');
+  assert.match(mail.subject,/Phiên bản 1/);
+  assert.match(mail.text,/105\.000/);
+  assert.match(mail.text,new RegExp(versions[0].reorderToken));
+  assert.equal(mail.attachments[0].content.toString('ascii',0,5),'%PDF-');
+  assert.match(mail.attachments[0].filename,/-v1\.pdf$/);
   const reorder=await visitor.get('/lien-he?bao-gia='+versions[0].reorderToken).expect(200);
   assert.match(reorder.text,/OS-456/);
   assert.match(reorder.text,/OS-200/);

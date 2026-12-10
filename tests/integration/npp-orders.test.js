@@ -7,6 +7,7 @@ import { intake } from '../../shared/services/intake.service.js';
 import { saveOperationsSetup } from '../../shared/services/operations.service.js';
 import { siteDefaults } from '../../shared/services/settings.service.js';
 import { dateOnly,todayInVietnam } from '../../shared/utils/dates.js';
+import { deliverPendingNotifications } from '../../shared/services/notifications.service.js';
 
 test('danh sách đơn kho lọc theo công việc và phân trang theo kho được cấp',async t=>{
   const {db,agent}=await testApp(t);
@@ -51,7 +52,12 @@ test('danh sách đơn kho lọc theo công việc và phân trang theo kho đư
 });
 
 test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sau khi lưu nháp',async t=>{
-  const {db,agent}=await testApp(t);
+  const messages=[];
+  const mailer=async message=>{
+    if (message.attachments) messages.push(message);
+    return {accepted:[message.to]};
+  };
+  const {db,agent}=await testApp(t,mailer);
   const admin=await account(db);
   const sale=await account(db,'SALE',admin);
   const setup=(action,body)=>saveOperationsSetup(db,admin,action,body);
@@ -68,7 +74,8 @@ test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sa
     await db.stockBalance.create({data:{warehouseId:warehouse.id,skuId:sku.id,onHand:10}});
     products.push({productId:product.id,skuId:sku.id,quantity:products.length+2,unit:'BAO'});
   }
-  const quoted=await intake(db,siteDefaults,serviceInquiry({quoteItems:products.map(({skuId,...line})=>line)}));
+  const quoted=await intake(db,siteDefaults,serviceInquiry({email:'quote-customer@example.test',
+    quoteItems:products.map(({skuId,...line})=>line)}));
   const request=await db.request.update({where:{id:quoted.id},data:{ownerId:sale.id}});
   const browser=agent();
   const token=await login(browser,sale);
@@ -83,9 +90,16 @@ test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sa
   const items=await db.requestItem.findMany({where:{requestId:request.id},orderBy:{position:'asc'}});
   const prices=Object.fromEntries(items.map((line,index)=>['price_'+line.id,index?37000:125000]));
   await post(requests+'/'+request.id+'/bao-gia',{...prices,continueToOrder:'1'}).expect(303).expect('Location',composer);
-  const quote=await db.quoteVersion.findFirstOrThrow({where:{requestId:request.id}});
+  const quote=await db.quoteVersion.findFirstOrThrow({where:{requestId:request.id,version:1}});
+  await post(requests+'/'+request.id+'/bao-gia',{...prices,['price_'+items[0].id]:140000}).expect(303);
+  assert.equal(await db.notificationLog.count({where:{requestId:request.id,kind:'QUOTE_FINALIZED'}}),0);
+  await post(requests+'/'+request.id+'/bao-gia/1/gui-email',{}).expect(303);
+  assert.equal(messages.length,1);
+  const noticeConfig={CLIENT_ORIGIN:new URL('http://localhost:3000'),ADMIN_ORIGIN:new URL('http://localhost:3001')};
   await browser.get(composer).expect(200,/Mặt hàng trong báo giá/).expect(/Bổ sung sau/).expect(/Chốt báo giá và lưu đơn nháp/);
   const fields={teamId:team.id,warehouseId:warehouse.id,quoteId:quote.id,deliveryOn:todayInVietnam(),payment:'COD'};
+  await post(composer,{...fields,quoteId:randomUUID()}).expect(400);
+  assert.equal(await db.notificationLog.count({where:{requestId:request.id,kind:'QUOTE_FINALIZED'}}),0);
   const created=await post(composer,fields).expect(303);
   const location=created.headers.location;
   const id=location.split('/').at(-1);
@@ -97,9 +111,19 @@ test('lên đơn từ danh sách yêu cầu và bổ sung địa chỉ riêng sa
   assert.deepEqual(draft.destination,{});
   assert.equal(draft.total.toString(),'361000');
   assert.deepEqual(draft.lines.map(line=>[line.quantity,line.unitPrice.toString()]),[[2,'125000'],[3,'37000']]);
+  const finalEmail=await db.notificationLog.findUniqueOrThrow({where:{orderId_kind:{orderId:id,kind:'QUOTE_FINALIZED'}}});
+  assert.equal(finalEmail.status,'PENDING');
+  assert.equal(finalEmail.recipient,'quote-customer@example.test');
+  await deliverPendingNotifications(db,noticeConfig,mailer);
+  await deliverPendingNotifications(db,noticeConfig,mailer);
+  assert.equal(messages.length,2);
+  assert.match(messages[1].subject,/Báo giá đã chốt.*Phiên bản 1/);
+  assert.match(messages[1].text,/361\.000/);
+  assert.ok(messages[1].text.includes(id));
+  assert.match(messages[1].attachments[0].filename,/-v1\.pdf$/);
   await browser.get(requests).expect(200,/Mở đơn bán/);
   await browser.get(composer).expect(303).expect('Location',location);
-  await browser.get(location).expect(200,/Bổ sung điểm giao/);
+  await browser.get(location).expect(200,/Bổ sung điểm giao/).expect(/Đã gửi · quote-customer@example.test/);
   await post(location+'/gui-duyet',{revision:'0'}).expect(400,/Bổ sung địa chỉ giao hàng/);
   await post(location+'/diem-giao',{revision:'0',deliveryPointId:randomUUID()}).expect(400,/không thuộc khách hàng/);
   await post(location+'/diem-giao',{revision:'0',deliveryPointId:'manual',deliveryAddress:'12 Lê Duẩn',

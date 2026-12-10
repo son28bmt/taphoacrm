@@ -32,6 +32,11 @@
       <dl class="sales-totals">
         <div class="sales-grand-total"><dt>Tổng báo giá</dt><dd data-order-total data-amount="<%= source.quotes[0].total %>"><%= formatVnd(source.quotes[0].total) %></dd></div>
       </dl>
+      <% if (source.contactEmail) { %>
+        <p class="muted">Báo giá đã chốt sẽ gửi đến <strong><%= source.contactEmail %></strong> sau khi lưu đơn.</p>
+      <% } else { %>
+        <p class="muted">Yêu cầu chưa có email để gửi báo giá đã chốt.</p>
+      <% } %>
       <button class="sales-save" type="submit" data-save-order aria-keyshortcuts="F9"><%= source.status==='WON'?'Lưu đơn nháp':'Chốt báo giá và lưu đơn nháp' %> <span class="sales-key">F9</span></button>
     </section>
   </form>

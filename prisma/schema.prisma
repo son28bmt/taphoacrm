@@ -842,6 +842,8 @@ enum NotificationKind {
   QUOTE_RECEIVED
   ORDER_APPROVED
   ORDER_SHIPPED
+  QUOTE_SENT
+  QUOTE_FINALIZED
 }
 
 model Role {
@@ -978,6 +980,7 @@ model QuoteVersion {
   reorderToken String       @unique @default(uuid()) @db.Char(36)
   createdAt    DateTime     @default(now())
   salesOrders  SalesOrder[]
+  emailNotification NotificationLog?
 
   @@unique([requestId, version])
 }
@@ -1099,6 +1102,8 @@ model NotificationLog {
   request      Request?           @relation(fields: [requestId], references: [id], onDelete: Restrict)
   orderId      String?            @db.Char(36)
   order        SalesOrder?        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  quoteId      String?            @unique @db.Char(36)
+  quote        QuoteVersion?      @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   kind         NotificationKind
   recipient    String?            @db.VarChar(254)
   status       NotificationStatus @default(PENDING)

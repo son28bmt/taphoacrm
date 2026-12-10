@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { PassThrough } from 'node:stream';
 import PDFDocument from 'pdfkit';
 import { formatDate } from '../utils/dates.js';
 import { orderUnits } from '../utils/order-units.js';
@@ -14,6 +15,7 @@ const green='#225d44';
 export function writeQuotePdf(stream,quote,siteName,reorderUrl) {
   const doc=new PDFDocument({size:'A4',margin,info:{Title:'Báo giá - phiên bản '+quote.version,Author:siteName}});
   doc.pipe(stream);
+  doc.on('error',error=>stream.destroy(error));
   doc.font(font);
   let page=0;
   let y=margin;
@@ -71,4 +73,12 @@ export function writeQuotePdf(stream,quote,siteName,reorderUrl) {
   if (note) doc.moveDown(.6).fillColor(ink).fontSize(10).text(note,{width});
   doc.moveDown(.7).fillColor(green).fontSize(10).text('Tạo yêu cầu mới từ danh sách này',{width,link:reorderUrl,underline:true});
   doc.end();
+}
+
+export async function quotePdfBuffer(quote,siteName,reorderUrl) {
+  const stream=new PassThrough();
+  writeQuotePdf(stream,quote,siteName,reorderUrl);
+  const chunks=[];
+  for await (const chunk of stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
 }

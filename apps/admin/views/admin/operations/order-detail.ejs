@@ -11,6 +11,10 @@
     <dt>Khách hàng</dt><dd><%= order.customer.name %></dd>
     <% if (order.quote) { %><dt>Báo giá nguồn</dt><dd>Phiên bản <%= order.quote.version %> · <a class="inline-link wrap-anywhere" href="/quan-tri/yeu-cau/<%= order.sourceId %>">YC-<%= order.sourceId %></a></dd>
     <% } else { %><dt>Nguồn đơn</dt><dd>Lập trực tiếp</dd><% } %>
+    <% if (order.notifications?.[0]) { %>
+      <% const email=order.notifications[0]; const labels={PENDING:'Chờ gửi',SENDING:'Đang gửi',SENT:'Đã gửi',FAILED:'Gửi lỗi'}; %>
+      <dt>Email báo giá đã chốt</dt><dd><%= labels[email.status] %> · <%= email.recipient %><% if (email.error) { %> · <%= email.error %><% } %></dd>
+    <% } %>
     <dt>Kho xuất</dt><dd><%= order.branch.name %> · <%= order.warehouse.name %></dd>
     <dt>Điểm giao</dt><dd><%= hasDestination?[order.destination.name,order.destination.address].filter(Boolean).join(' · '):'Chưa bổ sung' %>
       <% if (order.actions.edit) { %> · <a class="inline-link" href="#diem-giao"><%= hasDestination?'Sửa điểm giao':'Bổ sung điểm giao' %></a><% } %></dd>

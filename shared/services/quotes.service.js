@@ -8,6 +8,9 @@ import { requestScope } from '../utils/request-scope.js';
 import { activeStatuses } from '../utils/request-status.js';
 import { optionalText,parse,uuid } from '../utils/validation.js';
 
+export const quoteReorderUrl=(config,quote)=>config.CLIENT_ORIGIN.origin+'/lien-he?bao-gia='+quote.reorderToken;
+export const quotePdfName=quote=>'bao-gia-'+quote.requestId+'-v'+quote.version+'.pdf';
+
 async function quoteRequest(db,actor,id) {
   const request=await db.request.findFirst({where:{id,...requestScope(actor)},select:{
     id:true,status:true,kind:true,revision:true,interestCode:true,interestName:true,
@@ -70,9 +73,23 @@ export async function createQuote(db,actor,rawId,body) {
 export async function getQuote(db,actor,rawId,rawVersion) {
   const requestId=parse(uuid,rawId);
   const version=parse(z.string().regex(/^[1-9]\d{0,8}$/).transform(Number),rawVersion);
-  const quote=await db.quoteVersion.findFirst({where:{requestId,version,request:requestScope(actor)}});
+  const quote=await db.quoteVersion.findFirst({where:{requestId,version,request:requestScope(actor)},
+    include:{request:{select:{contactEmail:true}},emailNotification:{select:{id:true,status:true,recipient:true,lastTriedAt:true,error:true}}}});
   if (!quote) throw missing();
   return quote;
+}
+
+export async function queueQuoteEmail(db,actor,requestId,version) {
+  return db.$transaction(async tx=>{
+    const quote=await getQuote(tx,actor,requestId,version);
+    if (quote.emailNotification) return quote.emailNotification.id;
+    if (!quote.request.contactEmail) throw new HttpError(400,'Yêu cầu này chưa có email người nhận.');
+    const result=await tx.notificationLog.createMany({data:[{
+      requestId:quote.requestId,quoteId:quote.id,kind:'QUOTE_SENT',recipient:quote.request.contactEmail
+    }],skipDuplicates:true});
+    if (result.count) await audit(tx,actor,'QUEUE_QUOTE_EMAIL',quote.requestId,{version:quote.version});
+    return (await tx.notificationLog.findUniqueOrThrow({where:{quoteId:quote.id},select:{id:true}})).id;
+  },{isolationLevel:'ReadCommitted'});
 }
 
 export async function reorderProducts(db,token,showPrices=false) {

@@ -15,7 +15,32 @@
     <tfoot><tr><th colspan="4">Tổng cộng</th><td class="numeric"><strong><%= formatVnd(quote.total) %></strong></td></tr></tfoot>
   </table></div>
   <% if (quote.note) { %><p class="prose"><%= quote.note %></p><% } %>
-  <div class="actions"><a class="button" href="<%= pdfPath %>">Tải PDF báo giá</a>
-    <a class="inline-link" href="<%= reorderUrl %>">Liên kết đặt lại cho khách</a></div>
+  <% const delivery=quote.emailNotification; const recipient=delivery?.recipient||quote.request.contactEmail; %>
+  <div class="stack" id="gui-bao-gia">
+    <% if (delivery?.status==='SENT') { %>
+      <p class="notice" role="status">Đã gửi báo giá đến <strong><%= recipient %></strong> · <%= formatDate(delivery.lastTriedAt) %></p>
+    <% } else if (delivery?.status==='FAILED') { %>
+      <p class="notice" role="status">Gửi đến <strong><%= recipient %></strong> chưa thành công. <%= delivery.error %></p>
+    <% } else if (delivery) { %>
+      <p class="notice" role="status">Đang xử lý email gửi đến <strong><%= recipient %></strong>.</p>
+    <% } else if (recipient) { %>
+      <p class="muted">Email người nhận <strong><%= recipient %></strong></p>
+    <% } else { %>
+      <p class="muted">Yêu cầu này chưa có email người nhận. Bạn có thể tải PDF để gửi cho khách.</p>
+    <% } %>
+    <% if (!canMail && delivery?.status!=='SENT' && recipient) { %>
+      <p class="muted">Cần cấu hình SMTP để gửi báo giá qua email.</p>
+    <% } %>
+    <div class="actions">
+      <% if (recipient && canMail && (!delivery||delivery.status==='FAILED')) { %>
+        <form method="post" action="<%= sendPath %>">
+          <input type="hidden" name="_csrf" value="<%= csrf() %>">
+          <button type="submit"><%= delivery?'Gửi lại báo giá':'Gửi báo giá qua email' %></button>
+        </form>
+      <% } %>
+      <a class="button secondary" href="<%= pdfPath %>">Tải PDF báo giá</a>
+      <a class="inline-link" href="<%= reorderUrl %>">Liên kết đặt lại cho khách</a>
+    </div>
+  </div>
 </section>
 </main></div></div></body></html>

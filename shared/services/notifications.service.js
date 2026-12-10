@@ -1,6 +1,9 @@
 import { forbidden,missing } from '../utils/http-error.js';
 import { parse,uuid } from '../utils/validation.js';
 import { getSettings } from './settings.service.js';
+import { formatVnd } from '../utils/pricing.js';
+import { quotePdfBuffer } from './quote-pdf.js';
+import { quotePdfName,quoteReorderUrl } from './quotes.service.js';
 
 const titles={INTAKE:'Yêu cầu mới',CAREER:'Hồ sơ ứng tuyển',ASSIGNMENT:'Phân công yêu cầu'};
 const sendingTimeout=15*60*1000;
@@ -17,7 +20,20 @@ export async function queueOrderNotifications(tx,orderIds,kind) {
   if (data.length) await tx.notificationLog.createMany({data,skipDuplicates:true});
 }
 
-function notificationCopy(row,config) {
+async function notificationCopy(db,row,config) {
+  if (row.kind==='QUOTE_SENT'||row.kind==='QUOTE_FINALIZED') {
+    const finalized=row.kind==='QUOTE_FINALIZED';
+    const quote=finalized?(await db.salesOrder.findUniqueOrThrow({where:{id:row.orderId},select:{quote:true}})).quote:row.quote;
+    const site=await getSettings(db);
+    const reorderUrl=quoteReorderUrl(config,quote);
+    const summary=finalized?'Quang Sơn đã chốt báo giá phiên bản '+quote.version+' và lập đơn ĐB-'+row.orderId+
+      '. Đơn đang chờ xử lý nội bộ. Báo giá đã chốt nằm trong tệp đính kèm.':
+      'Quang Sơn gửi bạn báo giá phiên bản '+quote.version+' trong tệp đính kèm.';
+    return {subject:(finalized?'Báo giá đã chốt':'Báo giá Quang Sơn')+' · YC-'+quote.requestId+' · Phiên bản '+quote.version,
+      text:'Xin chào '+quote.customerName+',\n\n'+summary+' Tổng cộng '+formatVnd(quote.total)+
+        '.\n\nTạo yêu cầu mới từ danh sách này\n'+reorderUrl,
+      attachments:[{filename:quotePdfName(quote),content:await quotePdfBuffer(quote,site.name,reorderUrl),contentType:'application/pdf'}]};
+  }
   if (row.kind==='QUOTE_RECEIVED') {
     return {subject:'Quang Sơn đã nhận yêu cầu báo giá · YC-'+row.requestId,
       text:'Quang Sơn đã tiếp nhận yêu cầu báo giá YC-'+row.requestId+'. Nhân viên sẽ liên hệ để tư vấn và gửi báo giá.'};
@@ -48,7 +64,7 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
   const threshold=new Date(+now-sendingTimeout);
   const job=await db.$transaction(async tx => {
     const row=await tx.notificationLog.findUnique({where:{id},
-      include:{request:{select:{owner:{select:{email:true,active:true}}}}}});
+      include:{quote:true,request:{select:{owner:{select:{email:true,active:true}}}}}});
     if (!row) throw missing();
     const changed=await tx.notificationLog.updateMany({
       where:{id,attempts:row.attempts,AND:[automatic?automaticCandidates(now):
@@ -75,7 +91,7 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
   else {
     try {
       const message={
-        to:recipient,...notificationCopy(row,config),
+        to:recipient,...await notificationCopy(db,row,config),
         messageId:'<'+id+'@'+config.ADMIN_ORIGIN.hostname+'>'
       };
       const result=await mailer(message);
@@ -83,11 +99,18 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
     } catch { error='Gửi email qua SMTP thất bại.'; }
   }
   const status=error?'FAILED':'SENT';
-  await db.$transaction([
-    db.notificationLog.updateMany({where:{id,attempts:number},data:{recipient,status,error}}),
-    db.notificationAttempt.updateMany({where:{notificationId:id,number,status:'SENDING'},
-      data:{status,error,completedAt:new Date()}})
-  ]);
+  await db.$transaction(async tx=>{
+    const updated=await tx.notificationLog.updateMany({where:{id,attempts:number,status:'SENDING'},data:{recipient,status,error}});
+    await tx.notificationAttempt.updateMany({where:{notificationId:id,number,status:'SENDING'},
+      data:{status,error,completedAt:new Date()}});
+    if (updated.count&&status==='SENT'&&row.kind==='QUOTE_SENT') {
+      const request=await tx.request.findUniqueOrThrow({where:{id:row.requestId},select:{status:true,revision:true}});
+      const moved=await tx.request.updateMany({where:{id:row.requestId,revision:request.revision,status:{in:['NEW','WORKING']}},
+        data:{status:'QUOTED',revision:{increment:1}}});
+      await tx.requestHistory.create({data:{requestId:row.requestId,actorName:'Hệ thống',action:'QUOTE_EMAIL',
+        before:{status:request.status},after:{version:row.quote.version,recipient,...(moved.count?{status:'QUOTED'}:{})}}});
+    }
+  });
 }
 
 export async function deliverPendingNotifications(db,config,mailer) {

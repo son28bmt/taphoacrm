@@ -8,5 +8,5 @@ export function makeMailer(config) {
     connectionTimeout:8000, greetingTimeout:8000, socketTimeout:10000
   });
   return message => transport.sendMail({from:config.SMTP_FROM,to:message.to,subject:message.subject,
-    text:message.text,messageId:message.messageId});
+    text:message.text,messageId:message.messageId,attachments:message.attachments});
 }
