@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { ImapFlow } from 'imapflow';
 import { firstAdmin } from '../../shared/services/users.service.js';
 import { account,field,login,testApp } from '../helpers/test-app.js';
 
@@ -88,11 +90,13 @@ test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>
   const sample={id:'mail-1',from:[{name:'Khách kiểm thử',email:'buyer@example.test'}],
     subject:title,receivedAt:'2026-12-10T02:00:00Z',keywords:{},hasAttachment:true};
   let foreignRedirect=false;
+  let rejectJmap=false;
   const fetchMock=t.mock.method(globalThis,'fetch',async(url,options)=>{
     assert.equal(url.origin,mailboxUrl);
     assert.equal(options.redirect,'manual');
     assert.equal(options.headers.authorization,'Basic '+Buffer.from(mailbox+':'+password).toString('base64'));
     if (url.pathname==='/.well-known/jmap') {
+      if (rejectJmap) return new Response(null,{status:401});
       return new Response(null,{status:307,headers:{location:foreignRedirect?'https://other.example.test/session':'/jmap/session'}});
     }
     if (url.pathname==='/jmap/session') {
@@ -137,6 +141,53 @@ test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>
   const before=fetchMock.mock.callCount();
   await root.get(path).expect(502);
   assert.equal(fetchMock.mock.callCount(),before+1);
+
+  rejectJmap=true;
+  let rejectImap=false;
+  const imapSample={uid:3,envelope:sample,internalDate:sample.receivedAt,flags:new Set(['\\Seen'])};
+  t.mock.method(ImapFlow.prototype,'connect',async function(){
+    assert.equal(this.options.host,'mail.example.test');
+    assert.equal(this.options.port,993);
+    assert.equal(this.options.secure,true);
+    assert.deepEqual(this.options.auth,{user:mailbox,pass:password});
+    if (rejectImap) throw Object.assign(new Error('Invalid login'),{authenticationFailed:true});
+  });
+  t.mock.method(ImapFlow.prototype,'mailboxOpen',async(name,opts)=>{
+    assert.equal(name,'INBOX');
+    assert.equal(opts.readOnly,true);
+    return {exists:2,uidValidity:1n};
+  });
+  t.mock.method(ImapFlow.prototype,'fetch',async function*(range){
+    assert.equal(range,'1:2');
+    yield {...imapSample,uid:2};
+    yield imapSample;
+  });
+  const read=t.mock.method(ImapFlow.prototype,'fetchOne',async(uid,query,opts)=>{
+    assert.equal(uid,3);
+    assert.equal(opts.uid,true);
+    assert.equal(query.bodyStructure,true);
+    return {...imapSample,bodyStructure:{type:'multipart/mixed',childNodes:[
+      {part:'1',type:'text/plain',disposition:'attachment'},
+      {part:'2',type:'text/plain'}
+    ]}};
+  });
+  t.mock.method(ImapFlow.prototype,'download',async(uid,part,opts)=>{
+    assert.equal(uid,3);
+    assert.equal(part,'2');
+    assert.equal(opts.maxBytes,32768);
+    return {content:Readable.from([Buffer.from('Thư IMAP <img src=x>')])};
+  });
+  const close=t.mock.method(ImapFlow.prototype,'close',()=>{});
+  const fallback=await root.get(path).expect(200);
+  assert.ok(fallback.text.indexOf('/imap-1-3')<fallback.text.indexOf('/imap-1-2'));
+  await root.get(path+'/imap-2-3').expect(404);
+  assert.equal(read.mock.callCount(),0);
+  await root.get(path+'/imap-1-3').expect(200,/Thư IMAP &lt;img src=x&gt;/);
+  rejectImap=true;
+  const afterFallback=fetchMock.mock.callCount();
+  await root.get(path).expect(502,/OxMail từ chối đăng nhập IMAP/);
+  assert.equal(fetchMock.mock.callCount(),afterFallback);
+  assert.equal(close.mock.callCount(),4);
 });
 
 test('ứng dụng, tài nguyên và phiên client/admin tách riêng',async t=>{

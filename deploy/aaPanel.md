@@ -54,4 +54,4 @@ MAILBOX_USER=baogia@taphoa.io.vn
 MAILBOX_PASSWORD=mat_khau_ung_dung_jmap
 ```
 
-Chạy `npm run mail:check -- client <email-nhận-thử>` và `npm run mail:check -- admin <email-nhận-thử>` trong thư mục bản chạy để thử gửi. Nạp lại cả hai ứng dụng để áp dụng cấu hình. Để nhận thông báo nội bộ tại hộp thư mới, đặt **Email nhận yêu cầu** trong **Cấu hình website**. Vào **Hộp thư** bằng tài khoản Admin để xem thư đến. Mở webmail để trả lời, xem thư định dạng đầy đủ hoặc tải tệp đính kèm.
+Chạy `npm run mail:check -- client <email-nhận-thử>` và `npm run mail:check -- admin <email-nhận-thử>` trong thư mục bản chạy để thử gửi. Nạp lại cả hai ứng dụng để áp dụng cấu hình. Để nhận thông báo nội bộ tại hộp thư mới, đặt **Email nhận yêu cầu** trong **Cấu hình website**. Vào **Hộp thư** bằng tài khoản Admin để xem thư đến. Nếu JMAP từ chối xác thực, CRM thử IMAP qua TLS trên cổng 993 của cùng máy chủ. Mở webmail để trả lời, xem thư định dạng đầy đủ hoặc tải tệp đính kèm.
