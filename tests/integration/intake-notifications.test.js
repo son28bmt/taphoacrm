@@ -40,7 +40,7 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   assert.equal(done.attemptsLog.length,2);
   assert.equal(messages[0].messageId,messages[1].messageId);
   assert.match(messages[0].text,/http:\/\/localhost:3001\/quan-tri\/yeu-cau\//);
-  const second=await inquiry(client,{name:'Tên khai báo khác',email:'different@example.test'});
+  const second=await inquiry(client,{name:'Tên khai báo <img src=x>',email:'different@example.test'});
   await send(second).expect(201);
   await send(second).expect(201);
   await until(()=>db.notificationLog.findMany({where:{kind:'INTAKE'}}),rows=>rows.length===2&&rows.every(job=>job.status==='SENT'));
@@ -48,6 +48,9 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   const receipts=messages.filter(message=>message.to===second.email);
   assert.equal(receipts.length,1);
   assert.match(receipts[0].subject,/đã nhận yêu cầu báo giá/);
+  assert.doesNotMatch(receipts[0].subject,/YC-/);
+  assert.match(receipts[0].html,/Tên khai báo &lt;img src=x&gt;/);
+  assert.doesNotMatch(receipts[0].html,/<img src=x>|quan-tri/);
   assert.doesNotMatch(receipts[0].text,/quan-tri/);
   assert.equal(await db.customer.count(),1);
   assert.equal((await db.customer.findFirstOrThrow()).name,input.name);

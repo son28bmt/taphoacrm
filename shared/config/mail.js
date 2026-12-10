@@ -7,6 +7,9 @@ export function makeMailer(config) {
     requireTLS:true, auth:config.SMTP_USER?{user:config.SMTP_USER,pass:config.SMTP_PASSWORD}:undefined,
     connectionTimeout:8000, greetingTimeout:8000, socketTimeout:10000
   });
-  return message => transport.sendMail({from:config.SMTP_FROM,to:message.to,subject:message.subject,
-    text:message.text,messageId:message.messageId,attachments:message.attachments});
+  return message => transport.sendMail({
+    from:message.fromName?{name:message.fromName,address:config.SMTP_FROM}:config.SMTP_FROM,
+    to:message.to,subject:message.subject,text:message.text,html:message.html,
+    messageId:message.messageId,attachments:message.attachments
+  });
 }

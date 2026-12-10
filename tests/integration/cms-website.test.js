@@ -248,6 +248,8 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   assert.equal(mail.to,'buyer@example.test');
   assert.match(mail.subject,/Phiên bản 1/);
   assert.match(mail.text,/105\.000/);
+  assert.match(mail.html,/Tổng cộng[\s\S]*105\.000/);
+  assert.match(mail.html,/Tạo yêu cầu mới từ báo giá/);
   assert.match(mail.text,new RegExp(versions[0].reorderToken));
   assert.equal(mail.attachments[0].content.toString('ascii',0,5),'%PDF-');
   assert.match(mail.attachments[0].filename,/-v1\.pdf$/);

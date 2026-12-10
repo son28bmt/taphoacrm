@@ -1,11 +1,8 @@
 import { forbidden,missing } from '../utils/http-error.js';
 import { parse,uuid } from '../utils/validation.js';
 import { getSettings } from './settings.service.js';
-import { formatVnd } from '../utils/pricing.js';
-import { quotePdfBuffer } from './quote-pdf.js';
-import { quotePdfName,quoteReorderUrl } from './quotes.service.js';
+import { buildNotificationEmail } from './notification-email.js';
 
-const titles={INTAKE:'Yêu cầu mới',CAREER:'Hồ sơ ứng tuyển',ASSIGNMENT:'Phân công yêu cầu'};
 const sendingTimeout=15*60*1000;
 const retryDelay=5*60*1000;
 const maxAutomaticAttempts=3;
@@ -18,36 +15,6 @@ export async function queueOrderNotifications(tx,orderIds,kind) {
     return recipient?[{orderId:id,kind,recipient}]:[];
   });
   if (data.length) await tx.notificationLog.createMany({data,skipDuplicates:true});
-}
-
-async function notificationCopy(db,row,config) {
-  if (row.kind==='QUOTE_SENT'||row.kind==='QUOTE_FINALIZED') {
-    const finalized=row.kind==='QUOTE_FINALIZED';
-    const quote=finalized?(await db.salesOrder.findUniqueOrThrow({where:{id:row.orderId},select:{quote:true}})).quote:row.quote;
-    const site=await getSettings(db);
-    const reorderUrl=quoteReorderUrl(config,quote);
-    const summary=finalized?'Quang Sơn đã chốt báo giá phiên bản '+quote.version+' và lập đơn ĐB-'+row.orderId+
-      '. Đơn đang chờ xử lý nội bộ. Báo giá đã chốt nằm trong tệp đính kèm.':
-      'Quang Sơn gửi bạn báo giá phiên bản '+quote.version+' trong tệp đính kèm.';
-    return {subject:(finalized?'Báo giá đã chốt':'Báo giá Quang Sơn')+' · YC-'+quote.requestId+' · Phiên bản '+quote.version,
-      text:'Xin chào '+quote.customerName+',\n\n'+summary+' Tổng cộng '+formatVnd(quote.total)+
-        '.\n\nTạo yêu cầu mới từ danh sách này\n'+reorderUrl,
-      attachments:[{filename:quotePdfName(quote),content:await quotePdfBuffer(quote,site.name,reorderUrl),contentType:'application/pdf'}]};
-  }
-  if (row.kind==='QUOTE_RECEIVED') {
-    return {subject:'Quang Sơn đã nhận yêu cầu báo giá · YC-'+row.requestId,
-      text:'Quang Sơn đã tiếp nhận yêu cầu báo giá YC-'+row.requestId+'. Nhân viên sẽ liên hệ để tư vấn và gửi báo giá.'};
-  }
-  if (row.kind==='ORDER_APPROVED') {
-    return {subject:'Đơn hàng đã được duyệt · ĐB-'+row.orderId,
-      text:'Quang Sơn đã duyệt đơn hàng ĐB-'+row.orderId+'. Chúng tôi sẽ chuẩn bị hàng và thông báo khi bàn giao cho tài xế.'};
-  }
-  if (row.kind==='ORDER_SHIPPED') {
-    return {subject:'Đơn hàng đang được giao · ĐB-'+row.orderId,
-      text:'Quang Sơn đã bàn giao hàng thuộc đơn ĐB-'+row.orderId+' cho tài xế. Đơn hàng có thể được chia thành nhiều lượt giao.'};
-  }
-  return {subject:titles[row.kind]+' · YC-'+row.requestId,
-    text:'Mở yêu cầu trong CRM: '+config.ADMIN_ORIGIN.origin+'/quan-tri/yeu-cau/'+row.requestId};
 }
 
 function automaticCandidates(now) {
@@ -64,7 +31,7 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
   const threshold=new Date(+now-sendingTimeout);
   const job=await db.$transaction(async tx => {
     const row=await tx.notificationLog.findUnique({where:{id},
-      include:{quote:true,request:{select:{owner:{select:{email:true,active:true}}}}}});
+      include:{quote:true,request:{select:{kind:true,contactName:true,owner:{select:{email:true,active:true}}}}}});
     if (!row) throw missing();
     const changed=await tx.notificationLog.updateMany({
       where:{id,attempts:row.attempts,AND:[automatic?automaticCandidates(now):
@@ -91,7 +58,7 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
   else {
     try {
       const message={
-        to:recipient,...await notificationCopy(db,row,config),
+        to:recipient,...await buildNotificationEmail(db,row,config),
         messageId:'<'+id+'@'+config.ADMIN_ORIGIN.hostname+'>'
       };
       const result=await mailer(message);

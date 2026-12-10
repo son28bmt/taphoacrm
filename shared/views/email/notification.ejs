@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= subject %></title>
+</head>
+<body style="margin:0;background:#eef3ef;color:#19332a;font-family:Arial,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef3ef">
+    <tr><td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fff;border:1px solid #d8e4dc;border-radius:12px;overflow:hidden">
+        <tr><td style="background:#10372c;color:#fff;padding:18px 24px;font-size:16px;font-weight:bold">
+          <%= brand %>
+        </td></tr>
+        <tr><td style="padding:24px;font-size:16px;line-height:1.55;overflow-wrap:anywhere">
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#10372c"><%= title %></h1>
+          <% if (greeting) { %><p style="margin:0 0 12px"><%= greeting %></p><% } %>
+          <p style="margin:0 0 16px"><%= intro %></p>
+          <dl style="margin:0 0 16px;padding:14px 16px;background:#f2f6f3;border-radius:8px">
+            <% for (const [index,fact] of facts.entries()) { %>
+              <dt style="margin:<%= index?'10px':'0' %> 0 2px;font-size:13px;color:#415c50"><%= fact[0] %></dt>
+              <dd style="margin:0;font-weight:bold;overflow-wrap:anywhere;word-break:break-word"><%= fact[1] %></dd>
+            <% } %>
+          </dl>
+          <% if (detail) { %><p style="margin:0 0 16px"><%= detail %></p><% } %>
+          <% if (action) { %>
+            <p style="margin:0"><a href="<%= action.url %>" style="display:inline-block;background:#225d44;color:#fff;padding:11px 16px;border-radius:6px;text-decoration:none;font-weight:bold"><%= action.label %></a></p>
+          <% } %>
+        </td></tr>
+        <tr><td style="padding:14px 24px;border-top:1px solid #d8e4dc;font-size:13px;line-height:1.5;color:#415c50">
+          <%= footer %>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
