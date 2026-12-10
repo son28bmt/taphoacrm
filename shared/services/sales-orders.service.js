@@ -17,6 +17,7 @@ import { activeStatuses } from '../utils/request-status.js';
 import { assignedCustomerScope } from '../utils/request-scope.js';
 import { skuLookupInput,skuLookupLimit,skuLookupWhere } from '../utils/sku-lookup.js';
 import { saleCustomerBranches } from './sale-routes.service.js';
+import { queueOrderNotifications } from './notifications.service.js';
 
 export const orderPayments={COD:'Thu hộ khi giao',PREPAID:'Trả trước',CREDIT:'Công nợ'};
 export const orderStatuses={DRAFT:'Nháp',SUBMITTED:'Chờ duyệt',APPROVED:'Đã duyệt',RETURNED:'Trả sửa',
@@ -581,6 +582,7 @@ export async function changeOrder(db,actor,rawId,action,body) {
         data:{approved:action==='approvePrice',decidedAt:new Date(),decidedById:actor.id,reason}});
       if (action!=='approvePrice') await tx.salesOrderSubmission.update({where:{id:latest.id},
         data:{status,decidedById:actor.id,decidedAt:new Date(),reason:reason||null}});
+      if (action==='approve') await queueOrderNotifications(tx,[id],'ORDER_APPROVED');
     }
     const event=priceReviewing?(action==='approvePrice'?'NPP_PRICE_APPROVE':'NPP_PRICE_RETURN'):'NPP_ORDER_'+action.toUpperCase();
     await audit(tx,actor,event,id,{actingRole,from:order.status,to:status,...(priceReviewing?{version:latest.version}:{}),

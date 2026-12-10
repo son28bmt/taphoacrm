@@ -7,6 +7,33 @@ const sendingTimeout=15*60*1000;
 const retryDelay=5*60*1000;
 const maxAutomaticAttempts=3;
 
+export async function queueOrderNotifications(tx,orderIds,kind) {
+  const orders=await tx.salesOrder.findMany({where:{id:{in:orderIds}},
+    select:{id:true,source:{select:{contactEmail:true}},customer:{select:{email:true}}}});
+  const data=orders.flatMap(({id,source,customer})=>{
+    const recipient=source?source.contactEmail:customer.email;
+    return recipient?[{orderId:id,kind,recipient}]:[];
+  });
+  if (data.length) await tx.notificationLog.createMany({data,skipDuplicates:true});
+}
+
+function notificationCopy(row,config) {
+  if (row.kind==='QUOTE_RECEIVED') {
+    return {subject:'Quang Sơn đã nhận yêu cầu báo giá · YC-'+row.requestId,
+      text:'Quang Sơn đã tiếp nhận yêu cầu báo giá YC-'+row.requestId+'. Nhân viên sẽ liên hệ để tư vấn và gửi báo giá.'};
+  }
+  if (row.kind==='ORDER_APPROVED') {
+    return {subject:'Đơn hàng đã được duyệt · ĐB-'+row.orderId,
+      text:'Quang Sơn đã duyệt đơn hàng ĐB-'+row.orderId+'. Chúng tôi sẽ chuẩn bị hàng và thông báo khi bàn giao cho tài xế.'};
+  }
+  if (row.kind==='ORDER_SHIPPED') {
+    return {subject:'Đơn hàng đang được giao · ĐB-'+row.orderId,
+      text:'Quang Sơn đã bàn giao hàng thuộc đơn ĐB-'+row.orderId+' cho tài xế. Đơn hàng có thể được chia thành nhiều lượt giao.'};
+  }
+  return {subject:titles[row.kind]+' · YC-'+row.requestId,
+    text:'Mở yêu cầu trong CRM: '+config.ADMIN_ORIGIN.origin+'/quan-tri/yeu-cau/'+row.requestId};
+}
+
 function automaticCandidates(now) {
   return {attempts:{lt:maxAutomaticAttempts},OR:[
     {status:'PENDING'},
@@ -34,9 +61,9 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
       await tx.notificationAttempt.updateMany({where:{notificationId:id,number:row.attempts,status:'SENDING'},
         data:{status:'FAILED',completedAt:new Date(),error:'Lần gửi trước hết thời gian xác nhận.'}});
     }
-    const site=await getSettings(tx);
-    const recipient=row.recipient||(row.kind==='CAREER'?site.hrEmail:row.kind==='INTAKE'?site.notifyEmail:null);
-    const outdated=row.kind==='ASSIGNMENT'&&(!row.request.owner?.active || row.request.owner.email!==recipient);
+    const site=!row.recipient&&['CAREER','INTAKE'].includes(row.kind)?await getSettings(tx):null;
+    const recipient=row.recipient||(row.kind==='CAREER'?site?.hrEmail:row.kind==='INTAKE'?site?.notifyEmail:null) || null;
+    const outdated=row.kind==='ASSIGNMENT'&&(!row.request?.owner?.active || row.request.owner.email!==recipient);
     await tx.notificationAttempt.create({data:{notificationId:id,number,recipient,status:'SENDING'}});
     return {row,number,recipient,outdated};
   });
@@ -48,8 +75,7 @@ export async function sendNotification(db,config,mailer,rawId,automatic=false) {
   else {
     try {
       const message={
-        to:recipient,subject:titles[row.kind]+' · YC-'+row.requestId,
-        text:'Mở yêu cầu trong CRM: '+config.ADMIN_ORIGIN.origin+'/quan-tri/yeu-cau/'+row.requestId,
+        to:recipient,...notificationCopy(row,config),
         messageId:'<'+id+'@'+config.ADMIN_ORIGIN.hostname+'>'
       };
       const result=await mailer(message);

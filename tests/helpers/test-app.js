@@ -13,7 +13,7 @@ import { privacyVersion,siteDefaults } from '../../shared/services/settings.serv
 
 const password='integration-only-'+randomBytes(12).toString('hex');
 
-export async function testApp(t,mailer=null) {
+export async function testApp(t,mailer=null,clientEnv={}) {
   const base=process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('Cần TEST_DATABASE_URL trỏ đến MySQL kiểm thử.');
   const url=new URL(base);
@@ -39,7 +39,7 @@ export async function testApp(t,mailer=null) {
   });
   const env={DATABASE_URL:url.href,CLIENT_SESSION_SECRET:randomBytes(32).toString('hex'),
     ADMIN_SESSION_SECRET:randomBytes(32).toString('hex'),MEDIA_STORAGE_KEY:randomBytes(32).toString('hex')};
-  const client=createClientApp({db,config:loadConfig('client',env),mailer});
+  const client=createClientApp({db,config:loadConfig('client',{...env,...clientEnv}),mailer});
   const admin=createAdminApp({db,config:loadConfig('admin',env),mailer});
   return {db,agent:()=>request.agent(admin),adminGuest:()=>request(admin),
     guest:()=>request(client),clientAgent:()=>request.agent(client)};

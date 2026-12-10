@@ -458,6 +458,7 @@ model SalesOrder {
   stockMovements StockMovement[]
   stockIssues    StockIssue[]
   deliveryStops  DeliveryStop[]
+  notifications  NotificationLog[]
 
   @@index([branchId, status])
   @@index([ownerId, createdAt])
@@ -838,6 +839,9 @@ enum NotificationKind {
   INTAKE
   ASSIGNMENT
   CAREER
+  QUOTE_RECEIVED
+  ORDER_APPROVED
+  ORDER_SHIPPED
 }
 
 model Role {
@@ -1091,8 +1095,10 @@ model SiteSetting {
 
 model NotificationLog {
   id           String             @id @default(uuid()) @db.Char(36)
-  requestId    String             @db.Char(36)
-  request      Request            @relation(fields: [requestId], references: [id])
+  requestId    String?            @db.Char(36)
+  request      Request?           @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  orderId      String?            @db.Char(36)
+  order        SalesOrder?        @relation(fields: [orderId], references: [id], onDelete: Restrict)
   kind         NotificationKind
   recipient    String?            @db.VarChar(254)
   status       NotificationStatus @default(PENDING)
@@ -1103,6 +1109,7 @@ model NotificationLog {
   attemptsLog  NotificationAttempt[]
 
   @@index([requestId, createdAt])
+  @@unique([orderId, kind])
   @@index([status, lastTriedAt])
 }
 

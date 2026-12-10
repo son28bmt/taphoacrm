@@ -1,7 +1,7 @@
 <%- include('../../partials/admin-header') %>
 <% const base='/quan-tri/yeu-cau/'+item.id;
    const label={RECEIVED:'Tiếp nhận',ASSIGN:'Phân công',STATUS:'Đổi trạng thái',CARE_NOTE:'Thêm ghi chú',CONTACT_REVIEW:'Đối chiếu thông tin',FOLLOW_UP:'Hẹn liên hệ lại'};
-   const notificationLabel={INTAKE:'Yêu cầu mới',ASSIGNMENT:'Phân công',CAREER:'Ứng tuyển'};
+   const notificationLabel={INTAKE:'Yêu cầu mới',ASSIGNMENT:'Phân công',CAREER:'Ứng tuyển',QUOTE_RECEIVED:'Xác nhận báo giá cho khách'};
    const deliveryLabel={PENDING:'Chờ gửi',SENDING:'Đang gửi',SENT:'Đã gửi',FAILED:'Gửi lỗi'};
    const historyLabel=value=>value.status?statuses[value.status]+(value.lossReason?' · '+value.lossReason:''):Object.hasOwn(value,'followUpOn')?(value.followUpOn||'Bỏ hẹn'):Object.hasOwn(value,'ownerId')?(value.name||'Chưa phân công'):
      Object.hasOwn(value,'conflict')?(value.conflict?'Cần đối chiếu':'Đã đối chiếu'):''; %>

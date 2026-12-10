@@ -25,7 +25,9 @@ const schema=z.object({
   SMTP_SECURE:z.enum(['true','false']).default('false'),
   SMTP_USER:z.string().default(''),
   SMTP_PASSWORD:z.string().default(''),
-  SMTP_FROM:z.string().default('')
+  SMTP_FROM:z.string().default(''),
+  TURNSTILE_SITE_KEY:z.string().trim().default(''),
+  TURNSTILE_SECRET_KEY:z.string().trim().default('')
 });
 
 export function databaseUrl(env=process.env) {
@@ -52,6 +54,12 @@ export function loadConfig(kind,env=process.env) {
   }
   if (config.SMTP_HOST && !z.string().email().safeParse(config.SMTP_FROM).success) {
     throw new Error('Cấu hình SMTP_FROM phải là địa chỉ email hợp lệ.');
+  }
+  if (Boolean(config.TURNSTILE_SITE_KEY)!==Boolean(config.TURNSTILE_SECRET_KEY)) {
+    throw new Error('Cần cấu hình cả TURNSTILE_SITE_KEY và TURNSTILE_SECRET_KEY.');
+  }
+  if (env.NODE_ENV==='production' && /^[123]x0{10}/.test(config.TURNSTILE_SECRET_KEY)) {
+    throw new Error('Cần dùng khóa Turnstile chính thức trong production.');
   }
   return {...config,APP_ORIGIN:kind==='client'?config.CLIENT_ORIGIN:config.ADMIN_ORIGIN};
 }

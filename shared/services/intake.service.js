@@ -34,7 +34,7 @@ function resolveDuplicate(existing,fingerprint) {
   return {id:existing.id,notificationId:null};
 }
 
-export async function intake(db,site,body) {
+export async function intake(db,site,body,verifySubmission) {
   const items=parseItems(body.quoteItems);
   const messageProvided=typeof body.message==='string' && body.message.trim();
   const input=parse(inputSchema,items.length && !messageProvided?{...body,message:'Yêu cầu báo giá theo danh sách mặt hàng.'}:body);
@@ -47,6 +47,7 @@ export async function intake(db,site,body) {
   const previous=await bySubmission();
   if (previous) return resolveDuplicate(previous,fingerprint);
   if (privacyVersion(site)!==policy) throw new HttpError(409,'Chính sách bảo mật đã thay đổi. Hãy tải lại biểu mẫu.');
+  await verifySubmission?.();
   try {
     return await db.$transaction(async tx => {
       const interest=interestId?await tx.content.findFirst({where:{AND:[publicContentWhere,{id:interestId}]},
@@ -86,7 +87,10 @@ export async function intake(db,site,body) {
       const notification=await tx.notificationLog.create({data:{
         requestId:row.id,kind:kind==='CAREER'?'CAREER':'INTAKE',recipient:kind==='CAREER'?site.hrEmail:site.notifyEmail
       },select:{id:true}});
-      return {id:row.id,notificationId:notification.id};
+      const receipt=kind==='QUOTE'&&email?await tx.notificationLog.create({data:{
+        requestId:row.id,kind:'QUOTE_RECEIVED',recipient:email
+      },select:{id:true}}):null;
+      return {id:row.id,notificationId:notification.id,receiptId:receipt?.id};
     },{isolationLevel:'ReadCommitted'});
   } catch(error) {
     if (error.code!=='P2002') throw error;

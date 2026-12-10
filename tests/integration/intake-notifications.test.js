@@ -8,6 +8,7 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   const messages=[];
   const {db,agent,clientAgent}=await testApp(t,async message=>{
     messages.push(message);
+    if (message.to==='different@example.test') return {accepted:[message.to]};
     const id=message.text.split('/').at(-1);
     assert.ok(await db.request.findUnique({where:{id}}));
     if (fail) throw new Error('SMTP mô phỏng lỗi');
@@ -19,7 +20,7 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
     _csrf:csrf,name:'Quang Sơn',notifyEmail:'intake@example.test',menu:'PRODUCT'
   }).expect(303);
   const client=clientAgent();
-  const input=await inquiry(client,{phone:'+84 (912) 345 678'});
+  const input=await inquiry(client,{phone:'+84 (912) 345 678',email:''});
   await client.post('/gui-yeu-cau').type('form').send({...input,website:'spam'}).expect(400);
   await client.post('/gui-yeu-cau').type('form').send({...input,consent:'0'}).expect(400);
   await client.post('/gui-yeu-cau').type('form').send({...input,phone:'abc123'}).expect(400);
@@ -41,7 +42,13 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   assert.match(messages[0].text,/http:\/\/localhost:3001\/quan-tri\/yeu-cau\//);
   const second=await inquiry(client,{name:'Tên khai báo khác',email:'different@example.test'});
   await send(second).expect(201);
-  await until(()=>db.notificationLog.findMany(),rows=>rows.length===2&&rows.every(job=>job.status==='SENT'));
+  await send(second).expect(201);
+  await until(()=>db.notificationLog.findMany({where:{kind:'INTAKE'}}),rows=>rows.length===2&&rows.every(job=>job.status==='SENT'));
+  await until(()=>db.notificationLog.findFirst({where:{kind:'QUOTE_RECEIVED'}}),job=>job?.status==='SENT');
+  const receipts=messages.filter(message=>message.to===second.email);
+  assert.equal(receipts.length,1);
+  assert.match(receipts[0].subject,/đã nhận yêu cầu báo giá/);
+  assert.doesNotMatch(receipts[0].text,/quan-tri/);
   assert.equal(await db.customer.count(),1);
   assert.equal((await db.customer.findFirstOrThrow()).name,input.name);
   const conflict=await db.request.findFirstOrThrow({where:{conflict:true}});
@@ -69,6 +76,43 @@ test('giới hạn gửi yêu cầu và tuyển dụng có bật hoặc tắt',a
   for (let i=0;i<13;i++) await visitor.post('/gui-yeu-cau').type('form').send(input).expect(400);
   await visitor.post('/gui-yeu-cau').type('form').send(input).expect(429);
   assert.equal(await db.request.count(),0);
+});
+
+test('Turnstile gates inquiry submissions and preserves successful retries',async t=>{
+  const siteKey='example-site-key';
+  const secret='example-secret-key';
+  const {db,clientAgent}=await testApp(t,null,{TURNSTILE_SITE_KEY:siteKey,TURNSTILE_SECRET_KEY:secret});
+  const verify=t.mock.method(globalThis,'fetch',async (url,{body})=>{
+    assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+    assert.equal(body.get('secret'),secret);
+    const token=body.get('response');
+    if (token==='unavailable') return new Response(null,{status:503});
+    return Response.json({
+      success:token!=='expired',
+      hostname:token==='other-site'?'example.com':'localhost',
+      action:token==='other-action'?'other':'send_inquiry'
+    });
+  });
+  const visitor=clientAgent();
+  const page=await visitor.get('/lien-he?type=QUOTE').expect(200);
+  assert.match(page.text,/name="consent"[\s\S]*data-turnstile-site-key="example-site-key"[\s\S]*type="submit"/);
+  assert.doesNotMatch(page.text,/example-secret-key/);
+  const csp=page.headers['content-security-policy'];
+  assert.match(csp,/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(csp,/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+  const input=await inquiry(visitor);
+  const submit=token=>visitor.post('/gui-yeu-cau').type('form')
+    .send({...input,...(token?{'cf-turnstile-response':token}:{})});
+  await submit().expect(400);
+  assert.equal(verify.mock.callCount(),0);
+  for (const token of ['expired','other-site','other-action']) await submit(token).expect(400);
+  await submit('unavailable').expect(503);
+  assert.equal(await db.request.count(),0);
+  await submit('valid').expect(201);
+  await submit('valid').expect(201);
+  assert.equal(await db.request.count(),1);
+  assert.equal(verify.mock.callCount(),5);
+  await until(()=>db.notificationLog.findMany(),rows=>rows.length===2&&rows.every(job=>job.status==='FAILED'));
 });
 
 test('ứng tuyển qua tin đã xuất bản và định tuyến email HR',async t=>{

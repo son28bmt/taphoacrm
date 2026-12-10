@@ -274,7 +274,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   const neighbor=await setup('warehouse',{code:'K3',name:'Kho cùng chi nhánh',branchId:branch.id});
   const otherWarehouse=await setup('warehouse',{code:'K2',name:'Kho khác chi nhánh',branchId:otherBranch.id});
   for (const user of [sale,otherSale]) await setup('access',{role:'SALES',userId:user.id,branchId:branch.id,teamId:team.id});
-  const received=await intake(db,siteDefaults,serviceInquiry());
+  const received=await intake(db,siteDefaults,serviceInquiry({email:'buyer@example.test'}));
   const request=await db.request.update({where:{id:received.id},data:{status:'WON',ownerId:sale.id}});
   const point=await setup('point',{customerId:request.customerId,branchId:branch.id,name:'Cửa hàng thử',address:'12 Nguyễn Du',
     contactName:'Người nhận thử',phone:'0903123456'});
@@ -336,6 +336,8 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   await mutate(review,reviewToken,'approve',{revision:1}).expect(409);
   await mutate(review,reviewToken,'approve',{revision:4,reason:'Xác nhận đơn COD'}).expect(204);
   assert.equal((await db.salesOrder.findUniqueOrThrow({where:{id:orderId}})).status,'APPROVED');
+  assert.equal((await db.notificationLog.findUniqueOrThrow({where:{orderId_kind:{orderId,kind:'ORDER_APPROVED'}}})).recipient,'buyer@example.test');
+  assert.equal(await db.notificationLog.count({where:{orderId,kind:'ORDER_SHIPPED'}}),0);
   const versions=await db.salesOrderSubmission.findMany({where:{orderId},orderBy:{version:'asc'}});
   assert.deepEqual(versions.map(row=>[row.status,row.snapshot.deliveryOn,row.decidedById]),
     [['RETURNED',data.deliveryOn,manager.id],['APPROVED',nextDay,manager.id]]);
@@ -528,6 +530,7 @@ test('NPP tạo đơn nháp một lần, lưu bản chụp và giữ phạm vi S
   assert.equal((await readStock()).body.lines.find(line=>line.id===pendingB.id).allocatedQuantity,'0');
   assert.equal((await actTrip('handoff')).status,204);
   assert.equal((await readTrip()).status,'HANDED_OFF');
+  assert.equal((await db.notificationLog.findUniqueOrThrow({where:{orderId_kind:{orderId,kind:'ORDER_SHIPPED'}}})).recipient,'buyer@example.test');
   assert.equal((await workCounts(dispatch)).trips,0);
   assert.equal((await workCounts(nextDriver)).trips,1);
   assert.equal((await workCounts(firstDriver)).trips,0);

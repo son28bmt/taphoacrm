@@ -33,3 +33,7 @@ Tạo hai **Default Project** trong **Website → Node.js Project**, cùng trỏ
 3. Trong mỗi project, thêm đúng domain trong **Domain Manager**, bật **Mapping** và cấp SSL. Domain Website trỏ tới `127.0.0.1:3000`, domain Admin tới `127.0.0.1:3001`. Nếu giao diện aaPanel có mục `PORT` riêng trong biến môi trường, để giá trị khớp **Project Port**.
 4. Nếu dùng Nginx trực tiếp trong aaPanel, kiểm tra cấu hình proxy chuyển giao thức bên ngoài bằng `proxy_set_header X-Forwarded-Proto $scheme;`. Đặt dòng này tại location của proxy nếu chưa có thiết lập tương đương. [Tài liệu proxy header của Nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)
 5. Khởi động lại hai project. Mở Website qua HTTPS, thử form báo giá và đăng nhập Admin tại `/quan-tri/dang-nhap`. Kiểm tra `/sitemap.xml` dùng đúng domain Website.
+
+## Bật xác nhận Cloudflare Turnstile
+
+Trong Cloudflare, tạo widget Turnstile loại **Managed** cho hostname đang đặt trong `CLIENT_ORIGIN`. Điền Site Key và Secret Key vào `TURNSTILE_SITE_KEY` và `TURNSTILE_SECRET_KEY` trong `.env` trên VPS. Nạp lại Website sau khi cập nhật mã nguồn, rồi gửi thử từ trang Liên hệ. Nếu hai biến để trống, biểu mẫu dùng các kiểm tra sẵn có. [Tạo widget Turnstile](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)

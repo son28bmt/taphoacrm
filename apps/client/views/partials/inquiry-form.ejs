@@ -43,7 +43,9 @@
     <label>Họ và tên <input name="name" autocomplete="name" maxlength="120" minlength="2" required></label>
     <label>Điện thoại <input name="phone" type="tel" autocomplete="tel" maxlength="24" required></label>
   </div>
-  <label>Email (tùy chọn) <input name="email" type="email" autocomplete="email" maxlength="254"></label>
+  <label><%= form.kind==='QUOTE'?'Email nhận xác nhận (tùy chọn)':'Email (tùy chọn)' %>
+    <input name="email" type="email" autocomplete="email" maxlength="254">
+  </label>
   <% const messageLabel=form.kind==='CAREER'?'Thông tin ứng tuyển':form.kind==='QUOTE'?'Mặt hàng, số lượng và nơi nhận':'Nội dung yêu cầu'; %>
   <label><span data-quote-message-label><%= messageLabel %></span>
     <textarea name="message" rows="<%= form.kind==='QUOTE'?3:5 %>" maxlength="3000" minlength="5" required></textarea>
@@ -52,6 +54,15 @@
   <label class="check"><input name="consent" value="1" type="checkbox" required>
     <span>Tôi đồng ý xử lý thông tin theo <a href="/bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span>
   </label>
+  <% if (turnstileSiteKey) { %>
+    <div>
+      <div data-turnstile-site-key="<%= turnstileSiteKey %>"></div>
+      <p class="muted" data-turnstile-status role="status" hidden></p>
+      <noscript><p>Bật JavaScript để xác nhận bạn không phải người máy.</p></noscript>
+    </div>
+    <script src="/public/js/inquiry-turnstile.js" defer></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=renderInquiryChallenge&amp;render=explicit" defer></script>
+  <% } %>
   <div><button type="submit"><%= form.kind==='CAREER'?'Gửi ứng tuyển':form.kind==='QUOTE'?'Gửi yêu cầu báo giá':'Gửi yêu cầu' %></button></div>
 </form>
 <% if (canChooseQuoteProducts) { %><%- include('quote-product-dialog',{categories:form.categories??[]}) %><% } %>

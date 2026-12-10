@@ -17,6 +17,10 @@ function csp(config,kind) {
       'https://www.googletagmanager.com','https://www.facebook.com','https://connect.facebook.net'],
     imgSrc:["'self'",'data:','https:']
   });
+  if (kind==='client'&&config.TURNSTILE_SITE_KEY) {
+    directives.scriptSrc.push('https://challenges.cloudflare.com');
+    directives.frameSrc.push('https://challenges.cloudflare.com');
+  }
   return helmet({referrerPolicy:{policy:'same-origin'},contentSecurityPolicy:{directives}});
 }
 
@@ -37,6 +41,7 @@ export function createApp({db,config,mailer=null,kind,root,routes,identity}) {
   app.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
     if (kind==='admin') res.set('X-Robots-Tag','noindex, nofollow');
+    if (kind==='client') res.locals.turnstileSiteKey=config.TURNSTILE_SITE_KEY;
     next();
   });
   app.use(viewLocals,verifyOrigin,express.urlencoded({extended:false,limit:'70kb',parameterLimit:150}),

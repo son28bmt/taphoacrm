@@ -10,6 +10,7 @@ import { parse,text,uuid } from '../utils/validation.js';
 import { Prisma } from '@prisma/client';
 import { fulfillmentQuantity,tripCapacity } from '../utils/fulfillment-quantity.js';
 import { pagination,pageSize } from '../utils/pagination.js';
+import { queueOrderNotifications } from './notifications.service.js';
 
 export const tripStatuses={DRAFT:'Nháp',READY:'Đã chốt chuyến',HANDED_OFF:'Đã bàn giao'};
 export const tripShifts={AM:'Ca sáng',PM:'Ca chiều'};
@@ -381,6 +382,7 @@ export async function changeTrip(db,actor,rawId,action,body) {
         if (action==='ready'||action==='handoff') await verifyTripAssignments(tx,trip,trip.warehouse);
         const status={ready:'READY',reopen:'DRAFT',handoff:'HANDED_OFF'}[action];
         await tx.deliveryTrip.update({where:{id},data:{status}});
+        if (action==='handoff') await queueOrderNotifications(tx,trip.stops.map(stop=>stop.orderId),'ORDER_SHIPPED');
         detail={status};
       } else throw missing();
       await audit(tx,actor,'NPP_TRIP_'+action.toUpperCase(),id,{...detail,actingRole:'DISPATCHER'});
