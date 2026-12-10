@@ -8,7 +8,8 @@ export const imapMessageId=/^imap-(\d{1,20})-([1-9]\d{0,9})$/;
 async function useImap(config,operation) {
   const client=new ImapFlow({
     host:config.MAILBOX_ORIGIN.hostname,port:993,secure:true,
-    auth:{user:config.MAILBOX_USER,pass:config.MAILBOX_PASSWORD},
+    // OxMail can stall on the SASL continuation. LOGIN uses the verified TLS connection directly.
+    auth:{user:config.MAILBOX_USER,pass:config.MAILBOX_PASSWORD,loginMethod:'LOGIN'},
     logger:false,disableAutoIdle:true,disableCompression:true,disableAutoEnable:true,
     connectionTimeout:6000,greetingTimeout:4000,socketTimeout:12000,
     maxLiteralSize:512*1024,maxLineLength:512*1024,maxResponseSize:1024*1024

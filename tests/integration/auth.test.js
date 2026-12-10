@@ -152,7 +152,7 @@ test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>
     assert.equal(this.options.secure,true);
     assert.equal(this.options.disableCompression,true);
     assert.equal(this.options.disableAutoEnable,true);
-    assert.deepEqual(this.options.auth,{user:mailbox,pass:password});
+    assert.deepEqual(this.options.auth,{user:mailbox,pass:password,loginMethod:'LOGIN'});
     if (rejectImap) throw Object.assign(new Error('Invalid login'),{authenticationFailed:true});
     if (timeoutImap) {
       this.authenticated=true;
