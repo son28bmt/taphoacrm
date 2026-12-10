@@ -48,6 +48,8 @@ export async function getSettings(db) {
   return {...siteDefaults,...row?.value};
 }
 
+export const businessName=site=>site.legalName?.trim()||site.name;
+
 export function privacyVersion(site) {
   return createHash('sha256').update(site.privacy || 'default-policy-v1').digest('hex').slice(0,30);
 }

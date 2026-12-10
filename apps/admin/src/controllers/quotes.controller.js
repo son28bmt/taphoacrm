@@ -1,6 +1,6 @@
 import { createQuote,getQuote,queueQuoteEmail,quotePdfName,quoteReorderUrl } from '../../../../shared/services/quotes.service.js';
 import { sendNotification } from '../../../../shared/services/notifications.service.js';
-import { getSettings } from '../../../../shared/services/settings.service.js';
+import { businessName,getSettings } from '../../../../shared/services/settings.service.js';
 import { writeQuotePdf } from '../../../../shared/services/quote-pdf.js';
 import { HttpError } from '../../../../shared/utils/http-error.js';
 
@@ -33,5 +33,5 @@ export async function downloadQuote(req,res) {
   const quote=await getQuote(db,req.actor,req.params.id,req.params.version);
   const site=await getSettings(db);
   res.attachment(quotePdfName(quote));
-  writeQuotePdf(res,quote,site.name,quoteReorderUrl(config,quote));
+  writeQuotePdf(res,quote,businessName(site),quoteReorderUrl(config,quote));
 }

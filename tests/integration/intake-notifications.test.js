@@ -17,7 +17,7 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   const root=agent();
   const csrf=await login(root,await account(db));
   await root.post('/quan-tri/cau-hinh').type('form').send({
-    _csrf:csrf,name:'Quang Sơn',notifyEmail:'intake@example.test',menu:'PRODUCT'
+    _csrf:csrf,name:'Website kiểm thử',legalName:'Công ty Phân phối An Phú',notifyEmail:'intake@example.test',menu:'PRODUCT'
   }).expect(303);
   const client=clientAgent();
   const input=await inquiry(client,{phone:'+84 (912) 345 678',email:''});
@@ -40,6 +40,8 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   assert.equal(done.attemptsLog.length,2);
   assert.equal(messages[0].messageId,messages[1].messageId);
   assert.match(messages[0].text,/http:\/\/localhost:3001\/quan-tri\/yeu-cau\//);
+  assert.equal(messages[0].fromName,'Công ty Phân phối An Phú');
+  assert.match(messages[0].subject,/Công ty Phân phối An Phú/);
   const second=await inquiry(client,{name:'Tên khai báo <img src=x>',email:'different@example.test'});
   await send(second).expect(201);
   await send(second).expect(201);
@@ -47,7 +49,9 @@ test('gửi đồng thời, khách chung điện thoại, lỗi email và gửi 
   await until(()=>db.notificationLog.findFirst({where:{kind:'QUOTE_RECEIVED'}}),job=>job?.status==='SENT');
   const receipts=messages.filter(message=>message.to===second.email);
   assert.equal(receipts.length,1);
-  assert.match(receipts[0].subject,/đã nhận yêu cầu báo giá/);
+  assert.equal(receipts[0].subject,'Công ty Phân phối An Phú đã nhận yêu cầu báo giá');
+  assert.match(receipts[0].html,/Công ty Phân phối An Phú/);
+  assert.doesNotMatch(receipts[0].text,/Quang Sơn|Website kiểm thử/);
   assert.doesNotMatch(receipts[0].subject,/YC-/);
   assert.match(receipts[0].html,/Tên khai báo &lt;img src=x&gt;/);
   assert.doesNotMatch(receipts[0].html,/<img src=x>|quan-tri/);

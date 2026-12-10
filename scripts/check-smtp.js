@@ -12,8 +12,8 @@ async function main() {
   const send=makeMailer(config);
   if (!send) throw new Error('Cần cấu hình SMTP_HOST cho dịch vụ '+app+'.');
   const token=randomUUID();
-  const result=await send({to:recipient,subject:'Quang Sơn CRM · Thử SMTP '+app,
-    text:'Email kiểm tra đường gửi SMTP của Quang Sơn CRM. Mã đối chiếu '+token+'.',
+  const result=await send({to:recipient,subject:'CRM · Thử SMTP '+app,
+    text:'Email kiểm tra đường gửi SMTP của CRM. Mã đối chiếu '+token+'.',
     messageId:'<'+token+'@'+config.APP_ORIGIN.hostname+'>'});
   if (!result.accepted?.length) throw new Error('SMTP chưa chấp nhận người nhận.');
   console.log('SMTP đã nhận thư thử '+app+'. Mã đối chiếu '+token+'.');
