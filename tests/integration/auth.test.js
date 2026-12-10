@@ -144,13 +144,20 @@ test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>
 
   rejectJmap=true;
   let rejectImap=false;
+  let timeoutImap=false;
   const imapSample={uid:3,envelope:sample,internalDate:sample.receivedAt,flags:new Set(['\\Seen'])};
   t.mock.method(ImapFlow.prototype,'connect',async function(){
     assert.equal(this.options.host,'mail.example.test');
     assert.equal(this.options.port,993);
     assert.equal(this.options.secure,true);
+    assert.equal(this.options.disableCompression,true);
+    assert.equal(this.options.disableAutoEnable,true);
     assert.deepEqual(this.options.auth,{user:mailbox,pass:password});
     if (rejectImap) throw Object.assign(new Error('Invalid login'),{authenticationFailed:true});
+    if (timeoutImap) {
+      this.authenticated=true;
+      throw Object.assign(new Error('Socket timeout'),{code:'ETIMEOUT'});
+    }
   });
   t.mock.method(ImapFlow.prototype,'mailboxOpen',async(name,opts)=>{
     assert.equal(name,'INBOX');
@@ -187,7 +194,10 @@ test('Admin mailbox reads JMAP and keeps credentials and mail private',async t=>
   const afterFallback=fetchMock.mock.callCount();
   await root.get(path).expect(502,/OxMail từ chối đăng nhập IMAP/);
   assert.equal(fetchMock.mock.callCount(),afterFallback);
-  assert.equal(close.mock.callCount(),4);
+  rejectImap=false;
+  timeoutImap=true;
+  await root.get(path).expect(502,/khởi tạo phiên sau khi đăng nhập.*ETIMEOUT/);
+  assert.equal(close.mock.callCount(),5);
 });
 
 test('ứng dụng, tài nguyên và phiên client/admin tách riêng',async t=>{

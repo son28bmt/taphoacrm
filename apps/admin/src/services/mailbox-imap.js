@@ -9,20 +9,27 @@ async function useImap(config,operation) {
   const client=new ImapFlow({
     host:config.MAILBOX_ORIGIN.hostname,port:993,secure:true,
     auth:{user:config.MAILBOX_USER,pass:config.MAILBOX_PASSWORD},
-    logger:false,disableAutoIdle:true,connectionTimeout:6000,greetingTimeout:4000,socketTimeout:8000,
+    logger:false,disableAutoIdle:true,disableCompression:true,disableAutoEnable:true,
+    connectionTimeout:6000,greetingTimeout:4000,socketTimeout:12000,
     maxLiteralSize:512*1024,maxLineLength:512*1024,maxResponseSize:1024*1024
   });
   client.on('error',()=>{});
+  let step='kết nối hoặc đăng nhập';
   try {
     await client.connect();
+    step='mở Inbox';
     const inbox=await client.mailboxOpen('INBOX',{readOnly:true});
+    step='đọc thư';
     return await operation(client,inbox);
   } catch(error) {
     if (error instanceof HttpError) throw error;
     if (error.authenticationFailed||error.serverResponseCode==='AUTHENTICATIONFAILED') {
       throw new HttpError(502,'OxMail từ chối đăng nhập IMAP. Kiểm tra email đầy đủ và mật khẩu ứng dụng của chính hộp thư này.');
     }
-    throw new HttpError(502,'Chưa đọc được thư qua IMAP. Kiểm tra IMAP đang bật trong OxMail và máy chủ kết nối được cổng 993.');
+    if (client.authenticated&&step==='kết nối hoặc đăng nhập') step='khởi tạo phiên sau khi đăng nhập';
+    const code=typeof error.code==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(error.code)?' ('+error.code+')':'';
+    const detail=['ETIMEOUT','CONNECT_TIMEOUT','ETIMEDOUT'].includes(error.code)?'hết thời gian chờ':'kết nối bị gián đoạn';
+    throw new HttpError(502,'IMAP chưa '+step+' được, '+detail+code+'.');
   } finally {
     client.close();
   }
