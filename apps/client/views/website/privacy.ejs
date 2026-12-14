@@ -9,7 +9,7 @@
   <p>Nhân viên được phân quyền xem dữ liệu theo nhiệm vụ. Hệ thống dùng dịch vụ email để gửi thông báo hoặc báo giá đến địa chỉ được cung cấp.</p>
   <p>Website dùng cookie phiên để bảo vệ biểu mẫu và dùng địa chỉ IP để giới hạn lượt gửi nhằm hạn chế spam.</p>
   <% if (notice.turnstile) { %><p>Trình duyệt kết nối tới Cloudflare Turnstile để kiểm tra phiên gửi và hạn chế spam.</p><% } %>
-  <% if (notice.maps) { %><p>Khi bạn bấm mở bản đồ, trình duyệt chuyển tới Google Maps.</p><% } %>
+  <% if (notice.maps) { %><p>Trình duyệt kết nối tới Google Maps khi bạn chọn hiển thị bản đồ trên trang Liên hệ hoặc mở Google Maps trong tab mới.</p><% } %>
   <% if (notice.analytics || notice.marketing) { %>
     <h2>Cookie tùy chọn</h2>
     <% if (notice.analytics) { %><p>Google Analytics đo lượt xem khi bạn đồng ý dùng cookie phân tích.</p><% } %>

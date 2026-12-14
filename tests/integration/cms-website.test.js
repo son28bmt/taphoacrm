@@ -103,8 +103,10 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   assert.match(terms,/TEST-123/);
   assert.match(terms,/Chính sách giao đã xác nhận/);
   const contact=(await guest().get('/lien-he').expect(200)).text;
-  assert.match(contact,/www\.google\.com\/maps\/embed/);
-  assert.doesNotMatch(contact,/<iframe\b/);
+  assert.match(contact,/<details class="contact-map" data-contact-map hidden>/);
+  assert.match(contact,/<template>\s*<iframe src="https:\/\/www\.google\.com\/maps\/embed\?pb=test"/);
+  assert.doesNotMatch(contact.replace(/<template>[\s\S]*?<\/template>/g,''),/<iframe\b/);
+  assert.match(contact,/Mở Google Maps trong tab mới/);
   const sections='/quan-tri/noi-dung/muc';
   const about=await root.get(sections+'/gioi-thieu/moi').expect(200);
   assert.match(about.text,/Câu chuyện, năng lực và khu vực phục vụ/);

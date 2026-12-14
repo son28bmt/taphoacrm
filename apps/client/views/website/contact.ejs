@@ -18,7 +18,13 @@
         </article>
       <% } %>
       <% if (site.maps) { %>
-        <p><a class="inline-link" href="<%= site.maps %>" target="_blank" rel="noopener noreferrer">Xem vị trí trên Google Maps</a></p>
+        <details class="contact-map" data-contact-map hidden>
+          <summary>Hiển thị bản đồ tại đây</summary>
+          <template>
+            <iframe src="<%= site.maps %>" title="Vị trí trên Google Maps" loading="lazy" referrerpolicy="no-referrer"></iframe>
+          </template>
+        </details>
+        <p><a class="inline-link" href="<%= site.maps %>" target="_blank" rel="noopener noreferrer">Mở Google Maps trong tab mới</a></p>
       <% } %>
     </section>
     <% if (!quotePage) { %><%- include('../partials/inquiry-form') %><% } %>

@@ -28,6 +28,17 @@ for (const control of controls) {
 }
 
 const tracking=document.querySelector('[data-tracking]');
+for (const map of document.querySelectorAll('[data-contact-map]')) {
+  const template=map.querySelector('template');
+  function loadMap() {
+    if (!map.open) return;
+    template.replaceWith(document.importNode(template.content,true));
+    map.removeEventListener('toggle',loadMap);
+  }
+  map.addEventListener('toggle',loadMap);
+  map.hidden=false;
+  loadMap();
+}
 for (const kind of document.querySelectorAll('.inquiry select[name="kind"]')) {
   const purpose=kind.form.querySelector('[data-inquiry-consent-purpose]');
   kind.addEventListener('change',()=>{
