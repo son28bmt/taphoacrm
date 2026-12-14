@@ -140,7 +140,7 @@ function replayReceipt(previous,actor,data) {
   return previous;
 }
 
-async function recordReceiptMovement(tx,actor,data) {
+export async function recordReceiptMovement(tx,actor,data) {
   const movement=await tx.stockMovement.create({data:{...data,actorId:actor.id}});
   const {warehouseId,skuId,quantity}=data;
   if (data.type==='OPENING') {

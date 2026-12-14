@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import { account,field,login,testApp } from '../helpers/test-app.js';
-import { readCatalogWorkbook } from '../../shared/services/catalog-workbook.js';
+import { buildCatalogTemplate,columns,readCatalogWorkbook } from '../../shared/services/catalog-workbook.js';
 import { importCatalog,previewCatalog } from '../../shared/services/catalog-import.service.js';
 import { saveOperationsSetup } from '../../shared/services/operations.service.js';
 
@@ -28,6 +28,10 @@ test('M02 đọc mẫu gốc, ghép cột theo tên và giữ định danh dạn
   assert.deepEqual(original.recognized,headers);
   assert.equal(original.rows.length,0);
   assert.equal(original.issues.length,0);
+  const generated=await readCatalogWorkbook(await buildCatalogTemplate());
+  assert.deepEqual(generated.recognized,Object.values(columns).filter(label=>![columns.unitHint,columns.contentId].includes(label)));
+  assert.equal(generated.rows.length,0);
+  assert.equal(generated.issues.length,0);
   const reversed=await workbook([['000101','Nước','DO-UONG','Đồ uống','Chai','','','0003','','',''].reverse()],
     [...headers].reverse().map(title=>' '+title+' '));
   const reordered=await readCatalogWorkbook(reversed);
@@ -56,7 +60,17 @@ test('M02 xem trước, khóa phiên, nhập nguyên đợt và đối chiếu d
   ]);
   await restricted.get(root).expect(403);
   await upload(valid,restricted,saleCsrf).expect(403);
-  await primary.get(root+'/mau').expect(200).expect('Content-Disposition',/Mau-import-san-pham-Quang-Son-1-sheet/);
+  const download=await primary.get(root+'/mau').buffer(true).parse((response,done)=>{
+    const chunks=[];
+    response.on('data',chunk=>chunks.push(chunk));
+    response.on('end',()=>done(null,Buffer.concat(chunks)));
+    response.on('error',done);
+  }).expect(200).expect('Content-Disposition',/Mau-import-san-pham-Quang-Son-1-sheet/)
+    .expect('Content-Type',/spreadsheetml/);
+  const downloaded=await readCatalogWorkbook(download.body);
+  assert.equal(downloaded.rows.length,0);
+  assert.deepEqual(downloaded.issues,[]);
+  assert.ok(downloaded.recognized.includes(columns.baseCost));
   const preview=await upload(valid).expect(200).expect(/Lỗi|Kết quả xem trước/);
   assert.match(preview.text,/1 lốc = 6 chai/);
   assert.match(preview.text,/1 thùng = 24 chai/);
@@ -87,6 +101,31 @@ test('M02 xem trước, khóa phiên, nhập nguyên đợt và đối chiếu d
     assert.equal(response.body[0].code,'000101');
   });
   assert.deepEqual(Object.fromEntries(sku.units.map(row=>[row.unit,String(row.factor)])),{CHAI:'1',LOC:'6',THUNG:'24'});
+  const photo=await db.media.create({data:{name:'Ảnh kiểm thử',mime:'image/png'}});
+  const details={sku:'000102',orderUnit:'Chai',minOrderQty:2,summary:'Thông tin ngắn',body:'Đoạn một\n\nĐoạn hai',
+    specs:'12 chai mỗi lốc',deliveryArea:'Đà Nẵng',originCountry:'Việt Nam',responsibleEntity:'Đơn vị kiểm thử',
+    priceText:32000,price_STANDARD:0,price_RESELLER:15000,price_DISTRIBUTOR:12000,
+    baseCost:8500.5,metaTitle:'Tiêu đề sản phẩm',metaDesc:'Mô tả SEO',tags:'nước uống',
+    slug:'nuoc-uong-1-lit-kiem-thu',sortOrder:0,status:'Ẩn',publicSaleRestricted:'Có',
+    active:'Ngừng bán',coverId:photo.id,gallery:photo.id};
+  const importTitles=Object.entries(columns).filter(([key])=>!['unitHint','contentId'].includes(key));
+  const detailsFile=await workbook([importTitles.map(([key])=>details[key])],importTitles.map(([,label])=>label));
+  const previewDetails=await upload(detailsFile).expect(200).expect(/Giá vốn theo đơn vị cơ sở/);
+  await confirm(previewDetails).expect(303);
+  await primary.get(root).expect(200).expect(/Đã nhập Excel/);
+  const updated=await db.inventorySku.findUniqueOrThrow({where:{code:'000102'},
+    include:{standardCost:true,content:{include:{gallery:true}}}});
+  assert.equal(updated.active,false);
+  assert.equal(updated.standardCost.baseCost.toString(),'8500.5');
+  assert.equal(updated.content.status,'HIDDEN');
+  assert.equal(updated.content.publicSaleRestricted,true);
+  assert.equal(updated.content.minOrderQty,2);
+  assert.equal(updated.content.body,details.body);
+  assert.equal(updated.content.originCountry,details.originCountry);
+  assert.equal(updated.content.slug,details.slug);
+  assert.deepEqual(updated.content.groupPrices,{STANDARD:0,RESELLER:15000,DISTRIBUTOR:12000});
+  assert.equal(updated.content.coverId,photo.id);
+  assert.deepEqual(updated.content.gallery.map(item=>item.id),[photo.id]);
   const interrupted=await upload(valid).expect(200);
   await confirm(interrupted,primary,'').expect(403,/Phiên biểu mẫu hết hạn/);
   const resumed=await primary.get(root).expect(200).expect(/Kết quả xem trước/);
@@ -178,5 +217,59 @@ test('M02 xem trước, khóa phiên, nhập nguyên đợt và đối chiếu d
   assert.equal(await db.inventorySku.count({where:{code:{in:['GOOD-SKU','ROLL-SKU']}}}),0);
   await db.content.create({data:{kind:'PRODUCT',title:'Dữ liệu có sẵn',summary:'',body:'',slug:'hang-loi-'+collision}});
   await upload(rollbackFile).expect(200).expect(/Đường dẫn của sản phẩm đã được sử dụng/);
-  assert.equal(await db.auditLog.count({where:{action:'NPP_CATALOG_IMPORT'}}),6);
+  assert.equal(await db.auditLog.count({where:{action:'NPP_CATALOG_IMPORT'}}),7);
+  const branchB=await saveOperationsSetup(db,admin,'branch',{name:'Chi nhánh thứ hai',code:'M02B'});
+  const warehouseB=await saveOperationsSetup(db,admin,'warehouse',{name:'Kho thứ hai',code:'K1',branchId:branchB.id});
+  const opening=(branchCode)=>workbook([importTitles.map(([key])=>
+    ({sku:'000101',warehouseCode:'K1',branchCode,openingQuantity:15.5})[key])],importTitles.map(([,label])=>label));
+  await upload(await opening()).expect(200).expect(/Mã kho bị trùng/);
+  const openingFile=await opening('M02B');
+  const openingPreview=await upload(openingFile).expect(200).expect(/Tồn đầu kỳ theo kho/).expect(/15\.5 chai/);
+  await confirm(openingPreview).expect(303);
+  assert.equal((await db.stockBalance.findUniqueOrThrow({
+    where:{warehouseId_skuId:{warehouseId:warehouseB.id,skuId:sku.id}}
+  })).onHand.toString(),'15.5');
+  assert.equal(await db.stockMovement.count({where:{skuId:sku.id,warehouseId:warehouseB.id,type:'OPENING',receiptId:{not:null}}}),1);
+  const repeat=await upload(openingFile).expect(200).expect(/SKU đã có số dư ở kho này/);
+  await confirm(repeat).expect(400);
+
+  const noSku=await db.content.create({data:{kind:'PRODUCT',title:'Hàng chưa điền mã',slug:'hang-chua-dien-ma',summary:'',body:''}});
+  await restricted.get(root+'/xuat-chi-tiet').expect(403);
+  const exported=await primary.get(root+'/xuat-chi-tiet').buffer(true).parse((response,done)=>{
+    const chunks=[];
+    response.on('data',chunk=>chunks.push(chunk));
+    response.on('end',()=>done(null,Buffer.concat(chunks)));
+    response.on('error',done);
+  }).expect(200).expect('Content-Disposition',/Chi-tiet-san-pham-Quang-Son\.xlsx/);
+  const book=new ExcelJS.Workbook();
+  await book.xlsx.load(exported.body);
+  const sheet=book.getWorksheet('Sản phẩm');
+  const positions=new Map();
+  sheet.getRow(1).eachCell((cell,index)=>positions.set(cell.text,index));
+  const findExported=(column,value)=>{
+    const rows=sheet.getRows(2,sheet.rowCount-1);
+    return rows.find(row=>row.getCell(positions.get(column)).text===value);
+  };
+  const existing=findExported(columns.contentId,updated.content.id);
+  assert.equal(positions.has(columns.openingQuantity),false);
+  assert.equal(existing.getCell(positions.get(columns.sku)).text,'000102');
+  existing.getCell(positions.get(columns.originCountry)).value='Thái Lan';
+  const rowWithoutSku=findExported(columns.contentId,noSku.id);
+  rowWithoutSku.getCell(positions.get(columns.sku)).value='MA-MOI';
+  existing.getCell(positions.get(columns.sku)).value='DOI-MA-NHAM';
+  const invalidExport=await upload(Buffer.from(await book.xlsx.writeBuffer())).expect(200).expect(/Mã sản phẩm gốc và SKU không khớp/);
+  await confirm(invalidExport).expect(400);
+  existing.getCell(positions.get(columns.sku)).value='000102';
+  const [productCount,skuCount,movementCount]=await Promise.all([
+    db.content.count(),db.inventorySku.count(),db.stockMovement.count()
+  ]);
+  const readyToUpdate=await upload(Buffer.from(await book.xlsx.writeBuffer())).expect(200);
+  const problems=readyToUpdate.text.match(/<section class="panel stack" id="loi">[\s\S]*?<\/section>/)?.[0];
+  assert.ok(!problems,problems?.replace(/<[^>]+>/g,' ').replace(/\s+/g,' '));
+  await confirm(readyToUpdate).expect(303);
+  assert.equal((await db.content.findUniqueOrThrow({where:{id:updated.content.id}})).originCountry,'Thái Lan');
+  assert.equal((await db.content.findUniqueOrThrow({where:{id:noSku.id}})).code,'MA-MOI');
+  assert.equal(await db.content.count(),productCount);
+  assert.equal(await db.inventorySku.count(),skuCount);
+  assert.equal(await db.stockMovement.count(),movementCount);
 });

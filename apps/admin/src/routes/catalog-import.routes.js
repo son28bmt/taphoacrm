@@ -1,13 +1,12 @@
 import { createHash,randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import multer from 'multer';
 import { authenticate } from '../../../../shared/middleware/authenticate.js';
 import { adminOnly } from '../../../../shared/middleware/authorize.js';
 import { verifyCsrf } from '../../../../shared/middleware/csrf.js';
 import { limitByIp } from '../../../../shared/middleware/rate-limit.js';
-import { importCatalog,previewCatalog,readCatalogMapping } from '../../../../shared/services/catalog-import.service.js';
-import { importFileLimit,readCatalogWorkbook } from '../../../../shared/services/catalog-workbook.js';
+import { exportCatalogRows,importCatalog,previewCatalog,readCatalogMapping } from '../../../../shared/services/catalog-import.service.js';
+import { buildCatalogExport,buildCatalogTemplate,columns,importFileLimit,readCatalogWorkbook } from '../../../../shared/services/catalog-workbook.js';
 import { HttpError } from '../../../../shared/utils/http-error.js';
 
 const path='/danh-muc/nhap-excel';
@@ -15,7 +14,6 @@ const root='/quan-tri'+path;
 const form='admin/cms/catalog-import';
 const pageTitle='Nhập danh mục và sản phẩm từ Excel';
 const templateName='Mau-import-san-pham-Quang-Son-1-sheet.xlsx';
-const sample=fileURLToPath(new URL('../../assets/'+templateName,import.meta.url));
 const upload=multer({storage:multer.memoryStorage(),
   limits:{fileSize:importFileLimit,files:1,fields:1,parts:3}}).single('workbook');
 const manage=[authenticate,adminOnly];
@@ -43,7 +41,7 @@ async function renderPreview(req,res,file,filename,mapping,notice,status=200) {
   const token=randomUUID();
   req.session.catalogPreview={token,ownerId:req.actor.id,expiresAt:Date.now()+expiry,filename,file,
     mapping:plan.mapping,digest:plan.digest,issues:plan.issues};
-  return res.status(status).render(form,{pageTitle,root,filename,file,plan,token,notice,result:null});
+  return res.status(status).render(form,{pageTitle,root,filename,file,plan,token,notice,result:null,columns});
 }
 
 function csvField(value) {
@@ -62,7 +60,16 @@ catalogImportRoutes.get(path,manage,async(req,res)=>{
   if (state&&state.expiresAt<=Date.now()) delete req.session.catalogPreview;
   return res.render(form,{pageTitle,root,result,plan:null,notice:null});
 });
-catalogImportRoutes.get(path+'/mau',manage,(_req,res)=>res.download(sample,templateName));
+catalogImportRoutes.get(path+'/mau',manage,async(_req,res)=>{
+  const workbook=await buildCatalogTemplate();
+  return res.attachment(templateName).type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(workbook);
+});
+catalogImportRoutes.get(path+'/xuat-chi-tiet',manage,async(req,res)=>{
+  const rows=await exportCatalogRows(req.app.locals.db,req.actor);
+  const workbook=await buildCatalogExport(rows);
+  return res.set('Cache-Control','private, no-store').attachment('Chi-tiet-san-pham-Quang-Son.xlsx')
+    .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(workbook);
+});
 catalogImportRoutes.post(path+'/xem-truoc',manage,limitByIp('catalog-import',20,600),workbookUpload,verifyCsrf,async(req,res)=>{
   if (!req.file||!req.file.originalname.toLowerCase().endsWith('.xlsx')) throw new HttpError(400,'Chọn một tệp có đuôi .xlsx.');
   const file=await readCatalogWorkbook(req.file.buffer);
