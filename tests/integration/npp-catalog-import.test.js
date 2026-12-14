@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import { account,field,login,testApp } from '../helpers/test-app.js';
 import { buildCatalogTemplate,columns,readCatalogWorkbook } from '../../shared/services/catalog-workbook.js';
 import { importCatalog,previewCatalog } from '../../shared/services/catalog-import.service.js';
@@ -32,6 +33,20 @@ test('M02 đọc mẫu gốc, ghép cột theo tên và giữ định danh dạn
   assert.deepEqual(generated.recognized,Object.values(columns).filter(label=>![columns.unitHint,columns.contentId].includes(label)));
   assert.equal(generated.rows.length,0);
   assert.equal(generated.issues.length,0);
+  const zip=await JSZip.loadAsync(await buildCatalogTemplate());
+  for (const [original,rewritten] of [
+    ['xl/comments1.xml','xl/comments/comment1.xml'],
+    ['xl/drawings/vmlDrawing1.vml','xl/drawings/commentsDrawing1.vml']
+  ]) {
+    zip.file(rewritten,await zip.file(original).async('nodebuffer'));
+    zip.remove(original);
+  }
+  const relationships='xl/worksheets/_rels/sheet1.xml.rels';
+  const rels=await zip.file(relationships).async('string');
+  zip.file(relationships,rels.replace('../comments1.xml','/xl/comments/comment1.xml')
+    .replace('../drawings/vmlDrawing1.vml','/xl/drawings/commentsDrawing1.vml'));
+  const resaved=await readCatalogWorkbook(await zip.generateAsync({type:'nodebuffer'}));
+  assert.deepEqual(resaved,generated);
   const reversed=await workbook([['000101','Nước','DO-UONG','Đồ uống','Chai','','','0003','','',''].reverse()],
     [...headers].reverse().map(title=>' '+title+' '));
   const reordered=await readCatalogWorkbook(reversed);

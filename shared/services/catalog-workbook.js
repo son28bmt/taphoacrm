@@ -109,7 +109,7 @@ async function verifiedWorkbook(bytes) {
     if (!/^(?:\[Content_Types\]\.xml|(?:_rels|xl|docProps)\/[\w./\[\]-]+)$/i.test(name)||name.split('/').includes('..')||seen.has(name)) {
       throw new HttpError(400,'Cấu trúc tệp Excel không hợp lệ.');
     }
-    if (!/\.(xml|rels)$/i.test(name)&&!/^xl\/drawings\/vmlDrawing\d+\.vml$/i.test(name)) continue;
+    if (!/\.(xml|rels)$/i.test(name)) continue;
     seen.add(name);
     const chunks=[];
     for await (const chunk of entry.stream()) {
@@ -119,6 +119,12 @@ async function verifiedWorkbook(bytes) {
     }
     let xml=Buffer.concat(chunks).toString('utf8');
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new HttpError(400,'XML trong tệp Excel không hợp lệ.');
+    // Spreadsheet editors may save notes in paths that ExcelJS cannot resolve. Notes are not import data.
+    if (/^xl\/worksheets\/_rels\/[^/]+\.xml\.rels$/i.test(name)) {
+      xml=xml.replace(/<(?:[\w.-]+:)?Relationship\b[^>]*\/>/g,relationship=>
+        /\bType\s*=\s*(["'])http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships\/(?:comments|vmlDrawing)\1/.test(relationship)
+          ?'':relationship);
+    }
     // ExcelJS expects unprefixed SpreadsheetML elements. The supplied template uses x: prefixes.
     if (name.startsWith('xl/')&&!name.endsWith('.rels')) {
       xml=xml.replace(/xmlns:x=(["'])http:\/\/schemas\.openxmlformats\.org\/spreadsheetml\/2006\/main\1/g,
