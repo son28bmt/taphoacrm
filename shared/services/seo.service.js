@@ -7,9 +7,12 @@ export function detailPath(kind,slug) {
 
 export function pageSeo(site,path,fallback,record) {
   const entry=site.pageSeo[path];
+  const sku=record?.kind==='PRODUCT' && record.code;
+  const productTitle=sku?fallback+' · '+sku:fallback;
+  const summary=record?.summary?.trim().replace(/\s+/g,' ');
   return {
-    title:record?.metaTitle || entry?.title || (fallback?fallback+' | '+site.name:site.defaultTitle) || site.name,
-    description:record?.metaDesc || entry?.description || site.defaultDescription || '',
+    title:record?.metaTitle || entry?.title || (productTitle?productTitle+' | '+site.name:site.defaultTitle) || site.name,
+    description:record?.metaDesc || entry?.description || summary || site.defaultDescription || '',
     tags:record?.tags || ''
   };
 }

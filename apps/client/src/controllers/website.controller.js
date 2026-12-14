@@ -3,7 +3,6 @@ import { businessName,consentPurposes,getSettings,privacyNotice,privacyVersion,p
 import { getCategories } from '../../../../shared/services/categories.service.js';
 import { publicContent,publicDetail,publicListing,publicContentWhere } from '../../../../shared/services/content.service.js';
 import { detailPath,pageSeo,sitemap } from '../../../../shared/services/seo.service.js';
-import { links } from '../../../../shared/utils/pagination.js';
 import { missing } from '../../../../shared/utils/http-error.js';
 import { uuid } from '../../../../shared/utils/validation.js';
 import { reorderProducts } from '../../../../shared/services/quotes.service.js';
@@ -13,10 +12,17 @@ const vndFormat=new Intl.NumberFormat('vi-VN');
 const displayPrice=value=>/^\d+$/.test(value)?vndFormat.format(BigInt(value))+' đ':value;
 
 function render(req,res,template,site,props={}) {
-  const {pageTitle,record,canonicalPath=req.path}=props;
+  const {pageTitle,record,canonicalPath=req.path,seoPath=canonicalPath}=props;
   const origin=req.app.locals.config.APP_ORIGIN.origin;
   return res.render('website/'+template,{site,publicSections,detailPath,displayPrice,businessName,consentPurposes,
-    seo:pageSeo(site,canonicalPath,pageTitle,record),canonical:origin+canonicalPath,...props});
+    seo:pageSeo(site,seoPath,pageTitle,record),canonical:origin+canonicalPath,...props});
+}
+function listingPath(path,{group,q},page) {
+  const params=new URLSearchParams();
+  if (group) params.set('group',group);
+  if (q) params.set('q',q);
+  if (page>1) params.set('page',String(page));
+  return params.size?path+'?'+params:path;
 }
 function inquiry(req,site,kind,source,interest=null) {
   return {kind,source,interest,submissionKey:randomUUID(),
@@ -40,9 +46,17 @@ export async function listing(req,res) {
     getSettings(db),publicListing(db,kind,req.query),
     ['PRODUCT','PROJECT'].includes(kind)?getCategories(db,{kind,status:'PUBLISHED'}):[]
   ]);
+  if (rows.page>1 && !rows.items.length) throw missing();
+  const path='/'+publicSections[kind][0];
+  const {page,filter,hasNext}=rows;
+  const pager={page,
+    prev:page>1?listingPath(path,filter,page-1):null,
+    next:hasNext?listingPath(path,filter,page+1):null
+  };
   const about=kind==='ABOUT'&&rows.page===1&&rows.items.length===1&&!rows.hasNext?rows.items[0]:null;
   return render(req,res,kind==='PRODUCT'?'catalog':'content-list',site,{
-    pageTitle:publicSections[kind][1],kind,categories,rows,about,pager:links(req.path,req.query,rows.page,rows.hasNext)
+    pageTitle:publicSections[kind][1],kind,categories,rows,about,pager,seoPath:path,
+    canonicalPath:listingPath(path,{group:filter.group},filter.q?1:page),noindex:Boolean(filter.q)
   });
 }
 export async function detail(req,res) {

@@ -7,6 +7,7 @@
   <% if (seo.description) { %><meta name="description" content="<%= seo.description %>"><% } %>
   <% if (seo.tags) { %><meta name="keywords" content="<%= seo.tags %>"><% } %>
   <% if (canonical) { %><link rel="canonical" href="<%= canonical %>"><% } %>
+  <% if (locals.noindex) { %><meta name="robots" content="noindex"><% } %>
   <% if (site?.googleVerification) { %><meta name="google-site-verification" content="<%= site.googleVerification %>"><% } %>
   <% if (site?.logoId) { %><link rel="icon" href="/media/<%= site.logoId %>"><% } %>
   <link rel="stylesheet" href="/public/css/base.css?v=2">

@@ -45,6 +45,19 @@ Website doanh nghiệp, CMS và CRM cho Tạp hóa bán sỉ Quang Sơn. Dự á
 
 **aaPanel và PM2:** Trên VPS, cấu hình `.env` một lần, sau đó chạy `git pull --ff-only` và `npm run deploy` ở thư mục gốc. Xem [cấu hình aaPanel](deploy/aaPanel.md) và [các biến môi trường dành cho VPS](deploy/aapanel.env.example).
 
+### Kiểm tra SEO
+
+Sau khi deploy thành công, script quét website công khai và lưu `.deploy/seo-latest.json`. Lượt quét có giới hạn 300 URL và không quyết định kết quả deploy. Chạy riêng để xem tóm tắt hoặc tạo báo cáo chi tiết cho người rà soát.
+
+```bash
+npm run seo:check -- https://taphoa.io.vn
+npm run --silent seo:check -- https://taphoa.io.vn 404.csv canonical.csv --json > seo-report.json
+```
+
+Với dữ liệu Search Console, tải CSV từ bảng **Ví dụ** của từng nhóm trong báo cáo lập chỉ mục. Đặt tên file theo nhóm vấn đề. Công cụ đọc URL ở cột đầu và so sánh phản hồi hiện tại với sitemap. Tùy chọn `--gsc` đọc trạng thái tối đa 20 URL từ URL Inspection API, ưu tiên URL trong CSV. Tùy chọn này cần access token OAuth ngắn hạn trong `SEO_GSC_ACCESS_TOKEN` với quyền đọc property. Dùng `SEO_GSC_PROPERTY` nếu property khác mặc định `sc-domain:<tên miền>`. Không lưu access token vào Git.
+
+Đưa báo cáo JSON cho AI để nhóm URL theo nguyên nhân, ưu tiên URL có trong sitemap và đề xuất sửa. Khi xem đề xuất, kiểm tra URL chuyển hướng, trang thay thế và trang đã gỡ theo mục đích xuất bản của chúng.
+
 Xem [hướng dẫn VPS Linux](deploy/README.md) để cấu hình hai dịch vụ systemd, HTTPS bằng Caddy và chạy nghiệm thu.
 
 - Tạo hai service từ cùng repo và dùng **thư mục gốc repo làm build context**. Cả hai cần mã trong `shared/`, Prisma Client và lockfile gốc.

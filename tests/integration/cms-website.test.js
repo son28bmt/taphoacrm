@@ -213,6 +213,13 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   assert.equal(browseFirst.nextPage,2);
   assert.equal(browseFirst.items.length,25);
   const browseNext=(await visitor.get(quoteCatalog).query({q:'BROWSE-',page:'2'}).expect(200)).body;
+  await guest().get('/san-pham?page=2&utm_source=test').expect(200)
+    .expect(/rel="canonical" href="http:\/\/localhost:3000\/san-pham\?page=2"/)
+    .expect(/href="\/san-pham"[^>]*>Trang trước/);
+  await guest().get('/san-pham?page=200').expect(404);
+  await guest().get('/san-pham?q=BROWSE-').expect(200).expect(/name="robots" content="noindex"/);
+  await guest().get('/san-pham?group='+cat.slug).expect(200)
+    .expect(new RegExp('rel="canonical" href="http://localhost:3000/san-pham\\?group='+cat.slug+'"'));
   assert.equal(browseNext.items.length,1);
   assert.equal(browseNext.nextPage,null);
   assert.ok(!browseFirst.items.some(item=>item.id===browseNext.items[0].id));

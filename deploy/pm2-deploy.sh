@@ -42,10 +42,10 @@ const client=loadConfig('client');
 const admin=loadConfig('admin');
 if (client.HOST!=='127.0.0.1'||admin.HOST!=='127.0.0.1') throw new Error('Cấu hình PM2 cho aaPanel cần HOST=127.0.0.1.');
 if (client.PORT===admin.PORT) throw new Error('Client và Admin cần hai cổng riêng. Kiểm tra PORT, CLIENT_PORT và ADMIN_PORT.');
-console.log(client.PORT,admin.PORT);
+console.log(client.PORT,admin.PORT,client.APP_ORIGIN.origin);
 JS
 )
-read -r QS_PM2_CLIENT_PORT QS_PM2_ADMIN_PORT <<< "$ports"
+read -r QS_PM2_CLIENT_PORT QS_PM2_ADMIN_PORT seo_origin <<< "$ports"
 export QS_PM2_CLIENT_PORT QS_PM2_ADMIN_PORT
 
 npm run db:generate
@@ -100,3 +100,17 @@ fi
 
 pm2 save 9>&-
 printf 'Đã deploy %s. Website cổng %s, Admin cổng %s.\n' "${commit:0:12}" "$QS_PM2_CLIENT_PORT" "$QS_PM2_ADMIN_PORT"
+
+run_seo_check() {
+  local report result=0
+  command -v timeout >/dev/null || return 1
+  report=$(mktemp "$state/seo-XXXXXXXX") || return 1
+  timeout 60s node scripts/check-seo.js "$seo_origin" --json > "$report" || result=$?
+  if [[ "$result" -le 1 && -s "$report" ]] && mv -f "$report" "$state/seo-latest.json"; then
+    printf 'Báo cáo SEO tại %s.\n' "$state/seo-latest.json"
+    return "$result"
+  fi
+  rm -f "$report"
+  return 1
+}
+run_seo_check || printf 'Kiểm tra SEO chưa hoàn tất hoặc sitemap cần xử lý. Website đã triển khai.\n' >&2
