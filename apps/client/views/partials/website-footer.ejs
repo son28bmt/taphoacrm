@@ -31,15 +31,19 @@
     <div class="footer-bottom">
       <% if (site.legalName&&site.legalName!==site.name) { %><p><%= site.legalName %></p><% } %>
       <a href="/bao-mat">Chính sách bảo mật</a>
+      <a href="/dieu-kien-giao-dich">Điều kiện giao dịch</a>
+      <% if (canonical && (site.analyticsId || site.pixelId)) { %><button type="button" class="secondary" data-tracking-settings>Cài đặt cookie</button><% } %>
     </div>
   </div>
 </footer>
 <% if (canonical && (site.analyticsId || site.pixelId)) { %>
-  <section class="panel tracking" data-tracking data-analytics="<%= site.analyticsId || '' %>" data-pixel="<%= site.pixelId || '' %>" hidden aria-label="Cookie phân tích">
-    <p>Cho phép dùng cookie phân tích để đo lượt truy cập?</p>
+  <section class="panel tracking" data-tracking data-analytics="<%= site.analyticsId || '' %>" data-pixel="<%= site.pixelId || '' %>" hidden tabindex="-1" aria-label="Cài đặt cookie">
+    <p>Chọn cookie tùy chọn. Bạn vẫn có thể gửi yêu cầu nếu từ chối.</p>
+    <% if (site.analyticsId) { %><label class="check"><input type="checkbox" name="analytics"> Phân tích lượt truy cập (Google Analytics)</label><% } %>
+    <% if (site.pixelId) { %><label class="check"><input type="checkbox" name="marketing"> Đo lường quảng cáo (Meta Pixel)</label><% } %>
     <div class="actions">
-      <button type="button" data-tracking-choice="yes">Đồng ý</button>
-      <button type="button" class="secondary" data-tracking-choice="no">Từ chối</button>
+      <button type="button" class="secondary" data-tracking-choice="save">Lưu lựa chọn</button>
+      <button type="button" class="secondary" data-tracking-choice="no">Từ chối tất cả</button>
     </div>
   </section>
 <% } %>

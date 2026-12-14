@@ -22,12 +22,14 @@
           </div>
         </div>
         <% if (summary&&summary!==description) { %><p class="lead product-summary"><%= summary %></p><% } %>
-        <% if (unit||record.specs||record.deliveryArea) { %>
+        <% if (unit||record.specs||record.deliveryArea||record.originCountry||record.responsibleEntity) { %>
           <dl class="product-facts">
             <% if (unit) { %><div><dt>Đơn vị bán</dt><dd><%= unit %></dd></div><% } %>
             <% if (unit&&record.minOrderQty) { %><div><dt>Đặt tối thiểu</dt><dd><%= record.minOrderQty %> <%= unit %></dd></div><% } %>
             <% if (record.specs) { %><div class="product-fact-wide"><dt>Quy cách</dt><dd class="prose"><%= record.specs %></dd></div><% } %>
             <% if (record.deliveryArea) { %><div class="product-fact-wide"><dt>Khu vực giao</dt><dd class="prose"><%= record.deliveryArea %></dd></div><% } %>
+            <% if (record.originCountry) { %><div><dt>Xuất xứ</dt><dd><%= record.originCountry %></dd></div><% } %>
+            <% if (record.responsibleEntity) { %><div class="product-fact-wide"><dt>Đơn vị chịu trách nhiệm</dt><dd><%= record.responsibleEntity %></dd></div><% } %>
           </dl>
         <% } %>
       </div>

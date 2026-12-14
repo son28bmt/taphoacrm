@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getSettings,privacyVersion,publicSections } from '../../../../shared/services/settings.service.js';
+import { businessName,consentPurposes,getSettings,privacyNotice,privacyVersion,publicSections } from '../../../../shared/services/settings.service.js';
 import { getCategories } from '../../../../shared/services/categories.service.js';
 import { publicContent,publicDetail,publicListing,publicContentWhere } from '../../../../shared/services/content.service.js';
 import { detailPath,pageSeo,sitemap } from '../../../../shared/services/seo.service.js';
@@ -15,11 +15,12 @@ const displayPrice=value=>/^\d+$/.test(value)?vndFormat.format(BigInt(value))+' 
 function render(req,res,template,site,props={}) {
   const {pageTitle,record,canonicalPath=req.path}=props;
   const origin=req.app.locals.config.APP_ORIGIN.origin;
-  return res.render('website/'+template,{site,publicSections,detailPath,displayPrice,
+  return res.render('website/'+template,{site,publicSections,detailPath,displayPrice,businessName,consentPurposes,
     seo:pageSeo(site,canonicalPath,pageTitle,record),canonical:origin+canonicalPath,...props});
 }
-function inquiry(site,kind,source,interest=null) {
-  return {kind,source,interest,submissionKey:randomUUID(),policy:privacyVersion(site)};
+function inquiry(req,site,kind,source,interest=null) {
+  return {kind,source,interest,submissionKey:randomUUID(),
+    policy:privacyVersion(site,Boolean(req.app.locals.config.TURNSTILE_SITE_KEY))};
 }
 
 export async function home(req,res) {
@@ -28,7 +29,8 @@ export async function home(req,res) {
     getSettings(db),publicContent(db,'SLIDE',8),publicContent(db,'ABOUT',1),publicContent(db,'PRODUCT',8),
     publicContent(db,'PROJECT',4),publicContent(db,'NEWS',4),publicContent(db,'PARTNER',8),publicContent(db,'MILESTONE',4)
   ]);
-  return render(req,res,'home',site,{pageTitle:'',slides,about:about[0],products,projects,news,partners,milestones});
+  return render(req,res,'home',site,{pageTitle:'',slides,about:about[0],products,projects,news,partners,
+    milestones:site.showMilestones?milestones:[]});
 }
 export async function listing(req,res) {
   const kind=sectionByPath.get(req.params.section);
@@ -48,7 +50,7 @@ export async function detail(req,res) {
   if (!kind || !/^[a-z0-9-]{1,160}$/.test(req.params.slug)) throw missing();
   const {db}=req.app.locals;
   const [site,record]=await Promise.all([getSettings(db),publicDetail(db,kind,req.params.slug)]);
-  const form=kind==='CAREER'&&site.careersEnabled?inquiry(site,'CAREER',req.path,record):null;
+  const form=kind==='CAREER'&&site.careersEnabled?inquiry(req,site,'CAREER',req.path,record):null;
   return render(req,res,kind==='PRODUCT'?'product':'content-detail',site,{pageTitle:record.title,record,form,kind});
 }
 export async function contact(req,res) {
@@ -64,11 +66,16 @@ export async function contact(req,res) {
   if (req.query.item&&!interest) throw missing();
   const categories=!interest||interest.kind==='PRODUCT'?await getCategories(db,{kind:'PRODUCT',status:'PUBLISHED'}):[];
   return render(req,res,'contact',site,{pageTitle:kind==='QUOTE'?'Yêu cầu báo giá':'Liên hệ',helpers,
-    form:{...inquiry(site,kind,interest?detailPath(interest.kind,interest.slug):req.path,interest),reorder,categories}});
+    form:{...inquiry(req,site,kind,interest?detailPath(interest.kind,interest.slug):req.path,interest),reorder,categories}});
 }
 export async function privacy(req,res) {
   const site=await getSettings(req.app.locals.db);
-  return render(req,res,'privacy',site,{pageTitle:'Chính sách bảo mật'});
+  const notice=privacyNotice(site,Boolean(req.app.locals.config.TURNSTILE_SITE_KEY));
+  return render(req,res,'privacy',site,{pageTitle:'Chính sách bảo mật',notice});
+}
+export async function salesTerms(req,res) {
+  const site=await getSettings(req.app.locals.db);
+  return render(req,res,'sales-terms',site,{pageTitle:'Điều kiện giao dịch'});
 }
 export async function sitemapPage(req,res) {
   const {db,config}=req.app.locals;

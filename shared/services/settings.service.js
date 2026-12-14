@@ -18,24 +18,33 @@ export const siteDefaults={
   logoId:null,zalo:null,facebook:null,video:null,maps:null,
   menu:Object.keys(publicSections),showPrices:false,careersEnabled:false,
   defaultTitle:null,defaultDescription:null,privacy:null,notifyEmail:null,hrEmail:null,
+  publishPrivacySupplement:false,privacyEmail:null,privacyRetention:null,businessRegistration:null,
+  deliveryPolicy:null,returnPolicy:null,complaintsPolicy:null,showMilestones:false,
   googleVerification:null,analyticsId:null,pixelId:null,pageSeo:{}
 };
 export const settingLabels={
   name:'Tên website',legalName:'Tên doanh nghiệp',tagline:'Dòng đầu trang',footer:'Nội dung chân trang',
   phone:'Điện thoại',contactEmail:'Email công khai',address:'Địa chỉ',logoId:'Logo',
   zalo:'Liên kết Zalo',facebook:'Liên kết Facebook',video:'Liên kết video',maps:'URL nhúng Google Maps',
-  showPrices:'Hiển thị giá công khai',careersEnabled:'Mở form tuyển dụng',privacy:'Chính sách và thời hạn lưu dữ liệu',
+  showPrices:'Hiển thị giá công khai',careersEnabled:'Mở form tuyển dụng',privacy:'Nội dung bảo mật bổ sung đã rà soát',
+  publishPrivacySupplement:'Công khai nội dung bảo mật bổ sung',privacyEmail:'Email tiếp nhận yêu cầu về dữ liệu cá nhân',
+  privacyRetention:'Thời hạn lưu theo nhóm dữ liệu đã xác nhận',businessRegistration:'Mã số doanh nghiệp hoặc mã số thuế',
+  deliveryPolicy:'Chính sách giao nhận',returnPolicy:'Điều kiện đổi trả và hoàn tiền',
+  complaintsPolicy:'Quy trình tiếp nhận và xử lý khiếu nại',showMilestones:'Hiển thị số liệu thành tựu đã kiểm chứng',
   defaultTitle:'Meta title mặc định',defaultDescription:'Meta description mặc định',
   notifyEmail:'Email nhận yêu cầu',hrEmail:'Email HR',googleVerification:'Mã xác minh Search Console',
   analyticsId:'Mã đo lường Google Analytics',pixelId:'ID Meta Pixel đã duyệt'
 };
-export const staticPages=[['/','Trang chủ'],['/lien-he','Liên hệ'],['/bao-mat','Chính sách bảo mật'],
+export const staticPages=[['/','Trang chủ'],['/lien-he','Liên hệ'],['/bao-mat','Chính sách bảo mật'],['/dieu-kien-giao-dich','Điều kiện giao dịch'],
   ...Object.values(publicSections).map(([segment,title])=>['/'+segment,title])];
 const settingsSchema=z.object({
   name:text(120,2),legalName:optionalText(180),tagline:optionalText(180),footer:optionalText(2000),
   phone:optionalText(32),contactEmail:optionalEmail,address:optionalText(400),
   logoId:optionalText(36).pipe(uuid.nullable()),zalo:httpsLink,facebook:httpsLink,video:httpsLink,maps:httpsLink,
   showPrices:bool,careersEnabled:bool,privacy:optionalText(12000),notifyEmail:optionalEmail,hrEmail:optionalEmail,
+  publishPrivacySupplement:bool,showMilestones:bool,privacyEmail:optionalEmail,privacyRetention:optionalText(2500),
+  businessRegistration:optionalText(80),deliveryPolicy:optionalText(5000),returnPolicy:optionalText(5000),
+  complaintsPolicy:optionalText(5000),
   defaultTitle:optionalText(180),defaultDescription:optionalText(320),googleVerification:optionalText(150),
   analyticsId:optionalText(24).refine(value=>!value||/^G-[A-Z0-9]{5,16}$/.test(value)),
   pixelId:optionalText(25).refine(value=>!value||/^\d{5,25}$/.test(value)),
@@ -50,8 +59,31 @@ export async function getSettings(db) {
 
 export const businessName=site=>site.legalName?.trim()||site.name;
 
-export function privacyVersion(site) {
-  return createHash('sha256').update(site.privacy || 'default-policy-v1').digest('hex').slice(0,30);
+export const consentPurposes={
+  CONTACT:'tiếp nhận, liên hệ và trả lời yêu cầu liên hệ',
+  CONSULT:'liên hệ và tư vấn theo nội dung tôi gửi',
+  QUOTE:'liên hệ, tư vấn và lập báo giá theo yêu cầu của tôi',
+  CAREER:'tiếp nhận, đánh giá hồ sơ và liên hệ về việc ứng tuyển'
+};
+
+export function privacyNotice(site,turnstileEnabled=false) {
+  return {
+    controller:businessName(site),
+    contactEmail:site.privacyEmail||site.contactEmail,
+    retention:site.privacyRetention||'Dữ liệu được lưu trong thời gian cần thiết để xử lý yêu cầu và thực hiện nghĩa vụ liên quan. Thời gian lưu có thể khác nhau giữa hồ sơ tư vấn, tuyển dụng và chứng từ giao dịch phải lưu theo quy định.',
+    supplement:site.publishPrivacySupplement?site.privacy:null,
+    careers:Boolean(site.careersEnabled),
+    maps:Boolean(site.maps),
+    turnstile:turnstileEnabled,
+    analytics:Boolean(site.analyticsId),
+    marketing:Boolean(site.pixelId)
+  };
+}
+
+export function privacyVersion(site,turnstileEnabled=false) {
+  return createHash('sha256').update(JSON.stringify({
+    version:2,notice:privacyNotice(site,turnstileEnabled),purposes:consentPurposes
+  })).digest('hex').slice(0,30);
 }
 
 export async function saveSettings(db,actor,body) {

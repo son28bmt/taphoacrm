@@ -18,9 +18,7 @@
         </article>
       <% } %>
       <% if (site.maps) { %>
-        <% if (quotePage) { %><details class="contact-map"><summary>Xem bản đồ</summary><% } %>
-        <iframe src="<%= site.maps %>" title="Vị trí trên Google Maps" loading="lazy" referrerpolicy="no-referrer"></iframe>
-        <% if (quotePage) { %></details><% } %>
+        <p><a class="inline-link" href="<%= site.maps %>" target="_blank" rel="noopener noreferrer">Xem vị trí trên Google Maps</a></p>
       <% } %>
     </section>
     <% if (!quotePage) { %><%- include('../partials/inquiry-form') %><% } %>

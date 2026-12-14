@@ -5,13 +5,13 @@
   <% for (const [key,label] of Object.entries(settingLabels)) { %>
     <% if (key==='logoId') { %>
     <%- include('image-field',{field:'logoId',label,selected:[value.logoId],multiple:false,emptyLabel:'Dùng nhận diện chữ'}) %>
-    <% } else if (['showPrices','careersEnabled'].includes(key)) { %>
+    <% } else if (['showPrices','careersEnabled','publishPrivacySupplement','showMilestones'].includes(key)) { %>
       <label><%= label %><select name="<%= key %>"><option value="0" <%= !value[key]?'selected':'' %>>Tắt</option><option value="1" <%= value[key]?'selected':'' %>>Bật</option></select></label>
-    <% } else if (['footer','privacy','defaultDescription'].includes(key)) { %>
+    <% } else if (['footer','privacy','defaultDescription','privacyRetention','deliveryPolicy','returnPolicy','complaintsPolicy'].includes(key)) { %>
       <label class="full"><%= label %><textarea name="<%= key %>" rows="<%= key==='privacy'?7:3 %>"><%= value[key] || '' %></textarea></label>
     <% } else { %>
       <label><%= label %><input name="<%= key %>" value="<%= value[key] || '' %>"
-        type="<%= ['contactEmail','hrEmail','notifyEmail'].includes(key)?'email':['zalo','facebook','video','maps'].includes(key)?'url':'text' %>"
+        type="<%= ['contactEmail','hrEmail','notifyEmail','privacyEmail'].includes(key)?'email':['zalo','facebook','video','maps'].includes(key)?'url':'text' %>"
         <%= key==='name'?'required':'' %>></label>
     <% } %>
   <% } %>

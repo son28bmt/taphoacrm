@@ -15,7 +15,7 @@
   <% } else { %>
     <label>Loại yêu cầu
       <select name="kind">
-        <% for (const kind of ['CONTACT','CONSULT','QUOTE']) { %><option value="<%= kind %>" <%= form.kind===kind?'selected':'' %>><%= requestKinds[kind] %></option><% } %>
+        <% for (const kind of ['CONTACT','CONSULT','QUOTE']) { %><option value="<%= kind %>" data-consent-purpose="<%= consentPurposes[kind] %>" <%= form.kind===kind?'selected':'' %>><%= requestKinds[kind] %></option><% } %>
       </select>
     </label>
   <% } %>
@@ -52,7 +52,7 @@
   </label>
   <div class="honeypot" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
   <label class="check"><input name="consent" value="1" type="checkbox" required>
-    <span>Tôi đồng ý xử lý thông tin theo <a href="/bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span>
+    <span>Tôi đồng ý cho <%= businessName(site) %> xử lý thông tin tôi cung cấp để <span data-inquiry-consent-purpose><%= consentPurposes[form.kind] %></span>. Xem dữ liệu được xử lý và cách thực hiện quyền của tôi trong <a href="/bao-mat" target="_blank" rel="noopener">chính sách bảo vệ dữ liệu cá nhân</a>.</span>
   </label>
   <% if (turnstileSiteKey) { %>
     <div>

@@ -1040,6 +1040,9 @@ model Content {
   orderUnit   OrderUnit?
   minOrderQty Int?
   deliveryArea String?     @db.VarChar(500)
+  originCountry String?    @db.VarChar(120)
+  responsibleEntity String? @db.VarChar(250)
+  publicSaleRestricted Boolean @default(false)
   priceText   String?      @db.VarChar(100)
   groupPrices Json?
   phone       String?      @db.VarChar(32)

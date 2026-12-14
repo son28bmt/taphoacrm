@@ -1,12 +1,31 @@
 <%- include('../partials/website-header') %>
 <main id="main" class="wrap section stack reading">
   <h1>Chính sách bảo mật</h1>
-  <% if (site.privacy) { %><p class="prose"><%= site.privacy %></p><% } else { %>
-    <p>Thông tin anh chị cung cấp được dùng để phản hồi yêu cầu tư vấn, báo giá hoặc ứng tuyển. Nhân viên phụ trách được cấp quyền xem dữ liệu cần thiết để xử lý yêu cầu.</p>
-    <p>Vui lòng liên hệ <%= site.name %> nếu cần kiểm tra, cập nhật hoặc yêu cầu xóa thông tin đã gửi.</p>
+  <p><strong><%= notice.controller %></strong> tiếp nhận và xử lý thông tin bạn gửi trên website.</p>
+  <h2>Dữ liệu và mục đích sử dụng</h2>
+  <p>Biểu mẫu tiếp nhận họ tên, số điện thoại, email nếu có, nội dung liên hệ và danh sách mặt hàng nếu bạn chọn. Chúng tôi dùng dữ liệu để phản hồi, tư vấn hoặc lập báo giá. Nếu hai bên giao dịch, thông tin cần thiết có thể được dùng để xử lý đơn, giao nhận và đối soát.</p>
+  <% if (notice.careers) { %><p>Thông tin ứng tuyển được dùng để xem xét hồ sơ và liên hệ tuyển dụng.</p><% } %>
+  <h2>Người tiếp cận và dịch vụ liên quan</h2>
+  <p>Nhân viên được phân quyền xem dữ liệu theo nhiệm vụ. Hệ thống dùng dịch vụ email để gửi thông báo hoặc báo giá đến địa chỉ được cung cấp.</p>
+  <p>Website dùng cookie phiên để bảo vệ biểu mẫu và dùng địa chỉ IP để giới hạn lượt gửi nhằm hạn chế spam.</p>
+  <% if (notice.turnstile) { %><p>Trình duyệt kết nối tới Cloudflare Turnstile để kiểm tra phiên gửi và hạn chế spam.</p><% } %>
+  <% if (notice.maps) { %><p>Khi bạn bấm mở bản đồ, trình duyệt chuyển tới Google Maps.</p><% } %>
+  <% if (notice.analytics || notice.marketing) { %>
+    <h2>Cookie tùy chọn</h2>
+    <% if (notice.analytics) { %><p>Google Analytics đo lượt xem khi bạn đồng ý dùng cookie phân tích.</p><% } %>
+    <% if (notice.marketing) { %><p>Meta Pixel đo lượt xem khi bạn đồng ý dùng cookie đo lường quảng cáo. Dữ liệu hành vi trực tuyến có thể thuộc nhóm dữ liệu cá nhân nhạy cảm.</p><% } %>
+    <p>Bạn có thể từ chối và vẫn sử dụng biểu mẫu. Mục Cài đặt cookie cho phép đổi lựa chọn.</p>
   <% } %>
+  <h2>Thời gian lưu</h2>
+  <p class="prose"><%= notice.retention %></p>
+  <h2>Bảo vệ thông tin</h2>
+  <p>Chúng tôi giới hạn quyền truy cập theo nhiệm vụ. Sự cố kỹ thuật hoặc lộ thông tin có thể ảnh hưởng đến tính bảo mật. Nếu nghi ngờ dữ liệu bị sử dụng sai mục đích, hãy liên hệ theo kênh bên dưới.</p>
+  <h2>Quyền và cách gửi yêu cầu</h2>
+  <p>Bạn có thể yêu cầu được biết, xem, cung cấp, chỉnh sửa, xóa hoặc hạn chế xử lý dữ liệu, rút lại sự đồng ý, phản đối xử lý hoặc khiếu nại theo quy định. Gửi yêu cầu qua
+    <% if (notice.contactEmail) { %><a href="mailto:<%= notice.contactEmail %>"><%= notice.contactEmail %></a><% } else { %><a href="/lien-he">trang liên hệ</a><% } %>.
+    Hãy nêu quyền bạn muốn thực hiện và cách để chúng tôi liên hệ xác minh. Chúng tôi phản hồi và hướng dẫn thủ tục trong 2 ngày làm việc kể từ khi nhận yêu cầu đúng thủ tục. Thời hạn xử lý từng loại yêu cầu áp dụng theo Điều 5 Nghị định 356/2025/NĐ-CP.</p>
+  <% if (notice.supplement) { %><h2>Thông tin bổ sung</h2><p class="prose"><%= notice.supplement %></p><% } %>
   <div class="actions"><a class="button secondary" href="/lien-he">Liên hệ</a>
-    <% if (site.analyticsId || site.pixelId) { %><button class="secondary" type="button" data-tracking-reset>Tắt cookie phân tích</button><% } %>
   </div>
 </main>
 <%- include('../partials/website-footer') %>

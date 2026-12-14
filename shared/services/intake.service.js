@@ -4,7 +4,7 @@ import { normalizePhone } from '../utils/phone.js';
 import { HttpError } from '../utils/http-error.js';
 import { optionalEmail,parse,text,uuid } from '../utils/validation.js';
 import { publicContentWhere } from './content.service.js';
-import { privacyVersion } from './settings.service.js';
+import { consentPurposes,privacyNotice,privacyVersion } from './settings.service.js';
 import { orderUnits } from '../utils/order-units.js';
 
 const itemsSchema=z.array(z.object({productId:uuid,quantity:z.number().int().min(1).max(1000000),
@@ -34,7 +34,7 @@ function resolveDuplicate(existing,fingerprint) {
   return {id:existing.id,notificationId:null};
 }
 
-export async function intake(db,site,body,verifySubmission) {
+export async function intake(db,site,body,verifySubmission,turnstileEnabled=false) {
   const items=parseItems(body.quoteItems);
   const messageProvided=typeof body.message==='string' && body.message.trim();
   const input=parse(inputSchema,items.length && !messageProvided?{...body,message:'Yêu cầu báo giá theo danh sách mặt hàng.'}:body);
@@ -46,7 +46,7 @@ export async function intake(db,site,body,verifySubmission) {
   const bySubmission=()=>db.request.findUnique({where:{submissionKey},select:{id:true,fingerprint:true}});
   const previous=await bySubmission();
   if (previous) return resolveDuplicate(previous,fingerprint);
-  if (privacyVersion(site)!==policy) throw new HttpError(409,'Chính sách bảo mật đã thay đổi. Hãy tải lại biểu mẫu.');
+  if (privacyVersion(site,turnstileEnabled)!==policy) throw new HttpError(409,'Chính sách bảo mật đã thay đổi. Hãy tải lại biểu mẫu.');
   await verifySubmission?.();
   try {
     return await db.$transaction(async tx => {
@@ -82,7 +82,8 @@ export async function intake(db,site,body,verifySubmission) {
         source,interestId:interest?.id,interestName:interest?.title,interestCode:interest?.kind==='PRODUCT'?interest.code:null,
         consentAt:new Date(),consentPolicy:policy,conflict,
         ...(lines.length?{items:{create:lines}}:{}),
-        history:{create:{actorName:'Website',action:'RECEIVED',before:{},after:{status:'NEW',...(ownerId?{ownerId}:{})}}}
+        history:{create:{actorName:'Website',action:'RECEIVED',before:{},after:{status:'NEW',...(ownerId?{ownerId}:{}),
+          consent:{policyVersion:policy,purpose:consentPurposes[kind],notice:privacyNotice(site,turnstileEnabled)}}}}
       },select:{id:true}});
       const notification=await tx.notificationLog.create({data:{
         requestId:row.id,kind:kind==='CAREER'?'CAREER':'INTAKE',recipient:kind==='CAREER'?site.hrEmail:site.notifyEmail

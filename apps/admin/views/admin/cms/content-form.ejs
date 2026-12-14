@@ -21,6 +21,15 @@
           </select></label>
           <label>Số lượng tối thiểu <input name="minOrderQty" type="number" min="1" max="2147483647" step="1" inputmode="numeric" value="<%= item.minOrderQty??'' %>"></label>
           <label class="full">Khu vực giao hàng <textarea name="deliveryArea" rows="2" maxlength="500"><%= item.deliveryArea||'' %></textarea></label>
+          <label>Xuất xứ theo nhãn <input name="originCountry" maxlength="120" value="<%= item.originCountry||'' %>"></label>
+          <label>Đơn vị chịu trách nhiệm theo nhãn <input name="responsibleEntity" maxlength="250" value="<%= item.responsibleEntity||'' %>"></label>
+          <label class="full">Hạn chế công khai trên website
+            <select name="publicSaleRestricted">
+              <option value="no" <%= item.publicSaleRestricted?'':'selected' %>>Theo trạng thái xuất bản và quy tắc lọc danh mục</option>
+              <option value="yes" <%= item.publicSaleRestricted?'selected':'' %>>Giữ lại để rà soát</option>
+            </select>
+            <small class="muted">Đánh dấu mặt hàng cần rà soát để ẩn khỏi website và danh sách báo giá. Tên bắt đầu bằng Bia, Rượu, Ruou, Beer hoặc Wine và SKU 8674658 được tự động giữ lại.</small>
+          </label>
         </div>
       <% } %>
       <% if (item.kind==='SUPPORT') { %><label>Điện thoại hỗ trợ <input name="phone" type="tel" value="<%= item.phone||'' %>" maxlength="32"></label><% } %>

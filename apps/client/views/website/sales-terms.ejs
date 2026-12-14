@@ -1,0 +1,20 @@
+<%- include('../partials/website-header') %>
+<main id="main" class="wrap section stack reading">
+  <h1>Điều kiện giao dịch</h1>
+  <h2>Thông tin đơn vị</h2>
+  <p><strong><%= businessName(site) %></strong></p>
+  <% if (site.businessRegistration) { %><p>Mã số doanh nghiệp hoặc mã số thuế: <%= site.businessRegistration %></p><% } %>
+  <% if (site.address) { %><p>Địa chỉ: <%= site.address %></p><% } %>
+  <% if (site.phone) { %><p>Điện thoại: <a href="tel:<%= site.phone.replace(/[^+\d]/g,'') %>"><%= site.phone %></a></p><% } %>
+  <% if (site.contactEmail) { %><p>Email: <a href="mailto:<%= site.contactEmail %>"><%= site.contactEmail %></a></p><% } %>
+  <h2>Yêu cầu báo giá</h2>
+  <p>Biểu mẫu trên website gửi yêu cầu tư vấn và báo giá. Khách hàng và nhân viên sẽ trao đổi để xác nhận mặt hàng, quy cách, số lượng, tổng tiền, cách thanh toán và điều kiện giao nhận trước khi chốt đơn.</p>
+  <h2>Giao nhận</h2>
+  <p class="prose"><%= site.deliveryPolicy || 'Vui lòng xác nhận khu vực giao, thời gian dự kiến và chi phí giao nhận trên báo giá trước khi chốt đơn.' %></p>
+  <h2>Đổi trả và hoàn tiền</h2>
+  <p class="prose"><%= site.returnPolicy || 'Vui lòng yêu cầu nhân viên cung cấp điều kiện đổi trả, hoàn tiền áp dụng trước khi xác nhận giao dịch.' %></p>
+  <h2>Phản ánh và khiếu nại</h2>
+  <p class="prose"><%= site.complaintsPolicy || 'Gửi phản ánh qua email hoặc số điện thoại công khai. Nếu có, vui lòng cung cấp mã báo giá hoặc mã đơn để tra cứu.' %></p>
+  <a class="inline-link" href="/lien-he">Liên hệ</a>
+</main>
+<%- include('../partials/website-footer') %>

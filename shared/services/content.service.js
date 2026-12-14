@@ -19,12 +19,24 @@ const contentInput=z.object({
   minOrderQty:z.union([z.literal(''),z.null(),z.number(),z.string().regex(/^\d+$/)])
     .transform(value=>value===''||value===null?null:Number(value)).pipe(z.number().int().positive().max(2147483647).nullable()).optional(),
   deliveryArea:optionalText(500).optional(),
+  originCountry:optionalText(120).optional(),
+  responsibleEntity:optionalText(250).optional(),
+  publicSaleRestricted:z.enum(['yes','no']).transform(value=>value==='yes').optional(),
   groupPrices:z.partialRecord(priceGroup,z.union([unitPrice,z.literal(''),z.null()])).optional(),
   sortOrder,status:publication,categoryId:mediaId,coverId:mediaId,gallery:z.array(uuid).max(12).default([])
 });
 export const publicContentWhere={
   status:'PUBLISHED',
-  OR:[{categoryId:null},{category:{is:{status:'PUBLISHED'}}}]
+  OR:[{categoryId:null},{category:{is:{status:'PUBLISHED'}}}],
+  AND:[{OR:[
+    {kind:{not:'PRODUCT'}},
+    {publicSaleRestricted:false,AND:[
+      {OR:[{code:null},{code:{not:'8674658'}}]},
+      {NOT:{OR:['Bia','Rượu','Ruou','Beer','Wine'].flatMap(name=>[
+        {title:name},{title:{startsWith:name+' '}}
+      ])}}
+    ]}
+  ]}]
 };
 const sort=[{sortOrder:'asc'},{title:'asc'},{id:'asc'}];
 const imageFields={coverId:true,inventorySku:{select:{imageReference:true}}};

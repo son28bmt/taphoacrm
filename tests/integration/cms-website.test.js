@@ -81,7 +81,7 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
     }
     return {accepted:[message.to]};
   });
-  for (const path of ['/','/gioi-thieu','/san-pham','/dich-vu','/du-an','/tin-tuc','/tuyen-dung','/doi-tac','/lien-he','/bao-mat']) {
+  for (const path of ['/','/gioi-thieu','/san-pham','/dich-vu','/du-an','/tin-tuc','/tuyen-dung','/doi-tac','/lien-he','/bao-mat','/dieu-kien-giao-dich']) {
     await guest().get(path).expect(200);
   }
   const admin=await account(db);
@@ -89,6 +89,22 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   const csrf=await login(root,admin);
   for (const path of ['noi-dung','noi-dung/moi','danh-muc','thu-vien','cau-hinh']) await root.get('/quan-tri/'+path).expect(200);
   const submit=(path,body)=>root.post('/quan-tri/'+path).type('form').send({_csrf:csrf,...body});
+  await submit('cau-hinh',{name:'Cửa hàng kiểm thử',menu:'PRODUCT',legalName:'Doanh nghiệp kiểm thử',
+    privacy:'Không công khai nội dung cũ',privacyEmail:'privacy@example.test',businessRegistration:'TEST-123',
+    privacyRetention:'Thời hạn lưu đã xác nhận',deliveryPolicy:'Chính sách giao đã xác nhận',
+    maps:'https://www.google.com/maps/embed?pb=test',analyticsId:'G-TEST123',pixelId:'987654321'}).expect(303);
+  const privacy=(await guest().get('/bao-mat').expect(200)).text;
+  assert.match(privacy,/privacy@example\.test/);
+  assert.match(privacy,/Thời hạn lưu đã xác nhận/);
+  assert.doesNotMatch(privacy,/Không công khai nội dung cũ|connect\.facebook\.net|googletagmanager\.com/);
+  assert.match(privacy,/name="analytics"/);
+  assert.match(privacy,/name="marketing"/);
+  const terms=(await guest().get('/dieu-kien-giao-dich').expect(200)).text;
+  assert.match(terms,/TEST-123/);
+  assert.match(terms,/Chính sách giao đã xác nhận/);
+  const contact=(await guest().get('/lien-he').expect(200)).text;
+  assert.match(contact,/www\.google\.com\/maps\/embed/);
+  assert.doesNotMatch(contact,/<iframe\b/);
   const sections='/quan-tri/noi-dung/muc';
   const about=await root.get(sections+'/gioi-thieu/moi').expect(200);
   assert.match(about.text,/Câu chuyện, năng lực và khu vực phục vụ/);
@@ -125,7 +141,8 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await root.get('/media/'+coverId).expect('Content-Type',/image\/png/).expect(200);
   const fields={title:'Sản phẩm kiểm thử',kind:'PRODUCT',slug:'hang-kiem-thu',sortOrder:'0',metaTitle:'SEO kiểm thử',
     categoryId:cat.id,coverId,gallery:[galleryImage.id,secondView.id,coverId],priceText:'123456789 đồng',code:' os 123 ',
-    orderUnit:'THUNG',minOrderQty:'2',specs:'12 gói/thùng',deliveryArea:'Nội thành'};
+    orderUnit:'THUNG',minOrderQty:'2',specs:'12 gói/thùng',deliveryArea:'Nội thành',originCountry:'Việt Nam',
+    responsibleEntity:'Đơn vị kiểm thử'};
   await submit('noi-dung',{...fields,status:'DRAFT',orderUnit:''}).expect(400);
   await submit('noi-dung',{...fields,status:'DRAFT'}).expect(303);
   const {id}=await db.content.findFirstOrThrow();
@@ -147,6 +164,8 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   await guest().get('/media/'+secondView.id).expect(200);
   assert.match(publicItem.text,/2 thùng/);
   assert.match(publicItem.text,/Nội thành/);
+  assert.match(publicItem.text,/Việt Nam/);
+  assert.match(publicItem.text,/Đơn vị kiểm thử/);
   assert.match(publicItem.text,/Yêu cầu báo giá/);
   for (const path of ['/san-pham','/']) {
     const page=await guest().get(path).expect(200);
@@ -164,6 +183,14 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   const visitor=clientAgent();
   const quote=await visitor.get('/lien-he?type=QUOTE&item='+id).expect(200);
   assert.match(quote.text,/OS-123/);
+  assert.match(quote.text,/tư vấn và lập báo giá theo yêu cầu của tôi/);
+  await submit('noi-dung',{...fields,title:'Bia kiểm thử',slug:'bia-kiem-thu',code:'TEST-BEER',status:'PUBLISHED'}).expect(303);
+  await submit('noi-dung',{...fields,title:'Hàng chờ rà soát',slug:'hang-cho-ra-soat',code:'TEST-HOLD',
+    status:'PUBLISHED',publicSaleRestricted:'yes'}).expect(303);
+  const restricted=await db.content.findUniqueOrThrow({where:{slug:'bia-kiem-thu'}});
+  for (const slug of ['bia-kiem-thu','hang-cho-ra-soat']) await guest().get('/san-pham/'+slug).expect(404);
+  assert.doesNotMatch((await guest().get('/sitemap.xml').expect(200)).text,/bia-kiem-thu|hang-cho-ra-soat/);
+  assert.deepEqual((await visitor.get('/mat-hang-bao-gia?q=TEST-').expect(200)).body,[]);
   await submit('noi-dung',{...fields,title:'Sản phẩm thứ hai',slug:'hang-thu-hai',code:'OS-200',status:'PUBLISHED'}).expect(303);
   const second=await db.content.findUniqueOrThrow({where:{slug:'hang-thu-hai'}});
   const search=await visitor.get('/mat-hang-bao-gia?q=os-200').expect(200);
@@ -196,12 +223,17 @@ test('website rỗng, CMS, thư viện ảnh, quyền xuất bản và SEO',asyn
   const items=[{productId:id,quantity:2,unit:'THUNG'},{productId:second.id,quantity:3,unit:'THUNG'}];
   await sendQuote([{...items[0],quantity:1}]).expect(400);
   await sendQuote([{...items[0],unit:'LOC'}]).expect(400);
+  await sendQuote([{productId:restricted.id,quantity:2,unit:'THUNG'}]).expect(400);
   await sendQuote(items).expect(201);
   await sendQuote(items).expect(201);
   assert.equal(await db.request.count(),1);
   const request=await db.request.findFirstOrThrow({include:{items:{orderBy:{position:'asc'}}}});
   assert.equal(request.interestId,id);
   assert.equal(request.interestCode,'OS-123');
+  const consentHistory=await db.requestHistory.findFirstOrThrow({where:{requestId:request.id}});
+  assert.equal(consentHistory.after.consent.policyVersion,quoteFields.policy);
+  assert.match(consentHistory.after.consent.purpose,/lập báo giá/);
+  await db.content.deleteMany({where:{slug:{in:['bia-kiem-thu','hang-cho-ra-soat']}}});
   assert.deepEqual(request.items.map(({sku,quantity,unit})=>[sku,quantity,unit]),[['OS-123',2,'THUNG'],['OS-200',3,'THUNG']]);
   const notice=await until(()=>db.notificationLog.findFirst({where:{requestId:request.id,kind:'INTAKE'}}),job=>job?.status==='SENT');
   assert.equal(notice.recipient,'sale@example.test');

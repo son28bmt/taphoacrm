@@ -28,6 +28,12 @@ for (const control of controls) {
 }
 
 const tracking=document.querySelector('[data-tracking]');
+for (const kind of document.querySelectorAll('.inquiry select[name="kind"]')) {
+  const purpose=kind.form.querySelector('[data-inquiry-consent-purpose]');
+  kind.addEventListener('change',()=>{
+    purpose.textContent=kind.selectedOptions[0].dataset.consentPurpose;
+  });
+}
 for (const photos of document.querySelectorAll('[data-product-photos]')) {
   const full=photos.querySelector('[data-product-full]');
   const image=photos.querySelector('[data-product-image]');
@@ -73,9 +79,12 @@ for (const image of document.querySelectorAll('[data-site-image]')) {
   if (image.complete&&!image.naturalWidth) showFallback();
 }
 if (tracking) {
-  const key='quang-son-analytics-consent';
-  let preference;
-  try { preference=localStorage.getItem(key); } catch { preference=null; }
+  const key='quang-son-tracking-consent-v2';
+  const {analytics,pixel}=tracking.dataset;
+  const analyticsChoice=tracking.querySelector('[name="analytics"]');
+  const marketingChoice=tracking.querySelector('[name="marketing"]');
+  let preference=null;
+  try { preference=JSON.parse(localStorage.getItem(key)); } catch {}
 
   function addScript(src) {
     const script=document.createElement('script');
@@ -83,9 +92,8 @@ if (tracking) {
     script.src=src;
     document.head.append(script);
   }
-  function enableTracking() {
-    const {analytics,pixel}=tracking.dataset;
-    if (analytics) {
+  function enableTracking(choice) {
+    if (analytics && choice.analytics===true) {
       window.dataLayer=window.dataLayer||[];
       function gtag() { window.dataLayer.push(arguments); }
       gtag('js',new Date());
@@ -93,7 +101,7 @@ if (tracking) {
       gtag('event','page_view',{page_location:location.origin+location.pathname,page_referrer:''});
       addScript('https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(analytics));
     }
-    if (pixel && !location.search && !location.hash) {
+    if (pixel && choice.marketing===true && !location.search && !location.hash) {
       function fbq() {
         if (fbq.callMethod) fbq.callMethod.apply(fbq,arguments);
         else fbq.queue.push(arguments);
@@ -110,18 +118,33 @@ if (tracking) {
       addScript('https://connect.facebook.net/en_US/fbevents.js');
     }
   }
-  if (preference==='yes') enableTracking();
-  else if (preference!=='no') tracking.hidden=false;
-  for (const button of tracking.querySelectorAll('[data-tracking-choice]')) {
+  if (preference) enableTracking(preference);
+  else tracking.hidden=false;
+  for (const button of document.querySelectorAll('[data-tracking-settings]')) {
     button.addEventListener('click',()=>{
-      const choice=button.dataset.trackingChoice;
-      try { localStorage.setItem(key,choice); } catch {}
-      tracking.hidden=true;
-      if (choice==='yes') enableTracking();
+      if (analyticsChoice) analyticsChoice.checked=preference?.analytics===true;
+      if (marketingChoice) marketingChoice.checked=preference?.marketing===true;
+      tracking.hidden=false;
+      tracking.focus();
     });
   }
-  document.querySelector('[data-tracking-reset]')?.addEventListener('click',()=>{
-    try { localStorage.setItem(key,'no'); } catch {}
-    location.reload();
-  });
+  for (const button of tracking.querySelectorAll('[data-tracking-choice]')) {
+    button.addEventListener('click',()=>{
+      const saveSelected=button.dataset.trackingChoice==='save';
+      const choice={
+        analytics:saveSelected && (analyticsChoice?.checked??false),
+        marketing:saveSelected && (marketingChoice?.checked??false)
+      };
+      try { localStorage.setItem(key,JSON.stringify(choice)); } catch {
+        tracking.hidden=true;
+        return;
+      }
+      tracking.hidden=true;
+      if (preference) location.reload();
+      else {
+        preference=choice;
+        enableTracking(choice);
+      }
+    });
+  }
 }
